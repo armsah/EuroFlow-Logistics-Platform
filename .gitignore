@@ -1,0 +1,58 @@
+# Java and Maven
+target/
+*.class
+*.jar
+*.war
+*.log
+
+# Angular and Node.js
+node_modules/
+dist/
+.angular/
+coverage
+
+# IDE configuration
+.vscode/
+.idea/
+*.iml
+.project
+.classpath
+.settings/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+secrets.yml
+secrets.yaml
+
+# Cloud credentials
+.aws/
+.azure/
+.kube
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.swp
+*.bak
