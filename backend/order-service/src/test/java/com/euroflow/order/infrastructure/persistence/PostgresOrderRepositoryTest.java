@@ -17,6 +17,13 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.springframework.dao.OptimisticLockingFailureException;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -277,5 +284,239 @@ class PostgresOrderRepositoryTest {
         );
 
         assertEquals(1, count);
+    }
+
+    @Test
+    void shouldRejectStaleOrderVersion() {
+        Order saved = repository.save(
+            new Order(tenantA, "CONCURRENT-001")
+        );
+
+        Order first = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        Order second = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        first.reserveInventory();
+        repository.save(first);
+
+        second.cancel();
+
+        assertThrows(
+            OptimisticLockingFailureException.class,
+            () -> repository.save(second)
+        );
+    }
+
+    @Test
+    void shouldPreserveSuccessfulUpdateAfterConflict() {
+        Order saved = repository.save(
+            new Order(tenantA, "CONCURRENT-002")
+        );
+
+        Order first = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        Order second = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        first.reserveInventory();
+        repository.save(first);
+
+        second.rejectInventory();
+
+        assertThrows(
+            OptimisticLockingFailureException.class,
+            () -> repository.save(second)
+        );
+
+        Order persisted = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        assertEquals(
+            OrderStatus.INVENTORY_RESERVED,
+            persisted.getStatus()
+        );
+
+        assertEquals(1L, persisted.getVersion());
+    }
+
+    @Test
+    void shouldPreventCrossTenantOrderModification() {
+        Order saved = repository.save(
+            new Order(tenantA, "TENANT-UPDATE-001")
+        );
+
+        Order forged = Order.rehydrate(
+            saved.getId(),
+            tenantB,
+            saved.getCustomerReference(),
+            saved.getStatus(),
+            saved.getCreatedAt(),
+            saved.getVersion()
+        );
+
+        forged.cancel();
+
+        assertThrows(
+            OptimisticLockingFailureException.class,
+            () -> repository.save(forged)
+        );
+
+        Order persisted = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        assertEquals(OrderStatus.CREATED, persisted.getStatus());
+        assertEquals(tenantA, persisted.getTenantId());
+        assertEquals(0L, persisted.getVersion());
+    }
+
+    @Test
+    void shouldRejectUpdateForNonexistentOrder() {
+        Order nonexistent = Order.rehydrate(
+            UUID.randomUUID(),
+            tenantA,
+            "MISSING-001",
+            OrderStatus.CREATED,
+            java.time.Instant.now(),
+            0L
+        );
+
+        nonexistent.cancel();
+
+        assertThrows(
+            OptimisticLockingFailureException.class,
+            () -> repository.save(nonexistent)
+        );
+    }
+
+    @Test
+    void shouldAllowUpdateUsingLatestVersion() {
+        Order order = repository.save(
+            new Order(tenantA, "RETRY-001")
+        );
+
+        order.reserveInventory();
+        repository.save(order);
+
+        Order latest = repository
+            .findByIdAndTenantId(order.getId(), tenantA)
+            .orElseThrow();
+
+        latest.createShipment();
+
+        Order updated = repository.save(latest);
+
+        assertEquals(
+            OrderStatus.SHIPMENT_CREATED,
+            updated.getStatus()
+        );
+
+        assertEquals(2L, updated.getVersion());
+    }
+
+    @Test
+    void shouldAllowOnlyOneConcurrentUpdate() throws Exception {
+        Order saved = repository.save(
+            new Order(tenantA, "CONCURRENT-003")
+        );
+
+        Order first = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        Order second = repository
+            .findByIdAndTenantId(saved.getId(), tenantA)
+            .orElseThrow();
+
+        first.reserveInventory();
+        second.cancel();
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<Boolean> firstResult = executor.submit(
+                () -> attemptConcurrentUpdate(first, ready, start)
+            );
+
+            Future<Boolean> secondResult = executor.submit(
+                () -> attemptConcurrentUpdate(second, ready, start)
+            );
+
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+
+            start.countDown();
+
+            boolean firstSucceeded = firstResult.get(
+                30, TimeUnit.SECONDS
+            );
+
+            boolean secondSucceeded = secondResult.get(
+                30, TimeUnit.SECONDS
+            );
+
+            assertNotEquals(firstSucceeded, secondSucceeded);
+
+            Order persisted = repository
+                .findByIdAndTenantId(saved.getId(), tenantA)
+                .orElseThrow();
+
+            assertEquals(1L, persisted.getVersion());
+
+            assertEquals(
+                firstSucceeded
+                        ? OrderStatus.INVENTORY_RESERVED
+                        : OrderStatus.CANCELLED,
+                persisted.getStatus()
+            );
+
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean attemptConcurrentUpdate(
+        Order order,
+        CountDownLatch ready,
+        CountDownLatch start
+    ) throws InterruptedException {
+
+        ready.countDown();
+
+        if (!start.await(10, TimeUnit.SECONDS)) {
+            throw new IllegalStateException(
+                "Concurrent update synchronization timed out"
+            );
+        }
+
+        try {
+            repository.save(order);
+            return true;
+        } catch (OptimisticLockingFailureException exception) {
+            return false;
+        }
+    }
+
+    @Test
+    void shouldNotIncrementVersionWithoutChanges() {
+        Order saved = repository.save(
+            new Order(tenantA, "VERSION-001")
+        );
+
+        Order unchanged = repository.save(saved);
+
+        assertEquals(saved.getVersion(), unchanged.getVersion());
+        assertEquals(OrderStatus.CREATED, unchanged.getStatus());
     }
 }

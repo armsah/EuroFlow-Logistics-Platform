@@ -14,6 +14,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 import java.util.List;
 import java.util.Optional;
@@ -283,4 +284,35 @@ class OrderControllerTest {
 
         verifyNoInteractions(orderService);
     }
+
+    @Test
+        void shouldReturnConflictForOptimisticLockingFailure()
+                throws Exception {
+
+             when(orderService.createOrder(
+                      any(CreateOrderCommand.class)
+             )).thenThrow(
+                      new ObjectOptimisticLockingFailureException(
+                              Order.class,
+                              UUID.randomUUID()
+                      )
+             );
+
+             mockMvc.perform(
+                     post(BASE_URL)
+                              .header(TENANT_HEADER, tenantId.toString())
+                              .contentType("application/json")
+                              .content("""
+                                      {
+                                           "customerReference": "CONFLICT-001"
+                                      }
+                                      """)
+             )
+             .andExpect(status().isConflict())
+             .andExpect(
+                     jsonPath("$.title")
+                               .value("Concurrent Modification Conflict")
+             )
+             .andExpect(jsonPath("$.status").value(409));
+        }
 }

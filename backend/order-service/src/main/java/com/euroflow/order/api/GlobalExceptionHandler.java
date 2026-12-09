@@ -5,6 +5,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.dao.OptimisticLockingFailureException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -55,4 +56,20 @@ public class GlobalExceptionHandler {
                 "Operation conflicts with the current state"
         );
     }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+        public ProblemDetail handleOptimisticLockingException(
+                OptimisticLockingFailureException exception
+        ) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONFLICT,
+                "The order was modified by another transaction. "
+                    + "Retrieve the latest version and retry."
+            );
+
+            problem.setTitle("Concurrent Modification Conflict");
+
+            return problem;
+        }
 }
+
