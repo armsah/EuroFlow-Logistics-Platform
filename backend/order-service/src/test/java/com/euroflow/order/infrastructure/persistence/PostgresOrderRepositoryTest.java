@@ -30,6 +30,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 @Testcontainers
 @SpringBootTest(
@@ -70,6 +72,9 @@ class PostgresOrderRepositoryTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    private JwtDecoder jwtDecoder;
 
     private UUID tenantA;
     private UUID tenantB;

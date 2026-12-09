@@ -12,7 +12,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
-@Profile("!local & !test")
+@Profile("!local")
 public class SecurityConfiguration {
 
     @Bean

@@ -4,19 +4,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
-
+import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 
 @Configuration
-@Profile("!local & !test")
+@Profile("!local")
 public class JwtConfiguration {
 
     @Bean
@@ -28,12 +27,31 @@ public class JwtConfiguration {
             String jwkSetUri,
 
             @Value("${euroflow.security.jwt.audience}")
-            String audience
-    ) {
+            String audience) {
 
         NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withJwkSetUri(jwkSetUri)
+                .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .build();
+
+        decoder.setJwtValidator(
+                createValidator(issuerUri, audience)
+        );
+
+        return decoder;
+    }
+
+    public static OAuth2TokenValidator<Jwt> createValidator(
+            String issuerUri,
+            String audience) {
+
+        if (issuerUri == null || issuerUri.isBlank()
+                || audience == null || audience.isBlank()) {
+
+            throw new IllegalArgumentException(
+                    "JWT issuer and audience are required"
+            );
+        }
 
         OAuth2TokenValidator<Jwt> issuerValidator =
                 JwtValidators.createDefaultWithIssuer(issuerUri);
@@ -42,6 +60,7 @@ public class JwtConfiguration {
 
             if (token.getAudience() != null
                     && token.getAudience().contains(audience)) {
+
                 return OAuth2TokenValidatorResult.success();
             }
 
@@ -57,6 +76,7 @@ public class JwtConfiguration {
         OAuth2TokenValidator<Jwt> expirationValidator = token -> {
 
             if (token.getExpiresAt() != null) {
+
                 return OAuth2TokenValidatorResult.success();
             }
 
@@ -69,14 +89,10 @@ public class JwtConfiguration {
             );
         };
 
-        decoder.setJwtValidator(
-                new DelegatingOAuth2TokenValidator<>(
-                        issuerValidator,
-                        audienceValidator,
-                        expirationValidator
-                )
+        return new DelegatingOAuth2TokenValidator<>(
+                issuerValidator,
+                audienceValidator,
+                expirationValidator
         );
-
-        return decoder;
     }
 }
