@@ -3,6 +3,7 @@ package com.euroflow.order.api;
 import com.euroflow.order.application.CreateOrderCommand;
 import com.euroflow.order.application.OrderService;
 import com.euroflow.order.domain.Order;
+import com.euroflow.order.infrastructure.security.LocalSecurityConfiguration;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(OrderController.class)
-@Import(GlobalExceptionHandler.class)
+@Import({
+        GlobalExceptionHandler.class,
+        LocalSecurityConfiguration.class
+})
 @ActiveProfiles("local")
 class OrderControllerTest {
 

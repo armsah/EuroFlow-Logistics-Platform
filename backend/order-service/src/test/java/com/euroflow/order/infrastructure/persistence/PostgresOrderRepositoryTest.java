@@ -35,7 +35,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.NONE
 )
-@ActiveProfiles("postgres")
+@ActiveProfiles({"postgres", "test"})
 class PostgresOrderRepositoryTest {
 
     @Container

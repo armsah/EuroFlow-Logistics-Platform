@@ -1,0 +1,82 @@
+package com.euroflow.order.infrastructure.security;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Profile;
+
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+
+@Configuration
+@Profile("!local & !test")
+public class JwtConfiguration {
+
+    @Bean
+    public JwtDecoder jwtDecoder(
+            @Value("${euroflow.security.jwt.issuer-uri}")
+            String issuerUri,
+
+            @Value("${euroflow.security.jwt.jwk-set-uri}")
+            String jwkSetUri,
+
+            @Value("${euroflow.security.jwt.audience}")
+            String audience
+    ) {
+
+        NimbusJwtDecoder decoder = NimbusJwtDecoder
+                .withJwkSetUri(jwkSetUri)
+                .build();
+
+        OAuth2TokenValidator<Jwt> issuerValidator =
+                JwtValidators.createDefaultWithIssuer(issuerUri);
+
+        OAuth2TokenValidator<Jwt> audienceValidator = token -> {
+
+            if (token.getAudience() != null
+                    && token.getAudience().contains(audience)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+
+            return OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error(
+                            "invalid_token",
+                            "Invalid token audience",
+                            null
+                    )
+            );
+        };
+
+        OAuth2TokenValidator<Jwt> expirationValidator = token -> {
+
+            if (token.getExpiresAt() != null) {
+                return OAuth2TokenValidatorResult.success();
+            }
+
+            return OAuth2TokenValidatorResult.failure(
+                    new OAuth2Error(
+                            "invalid_token",
+                            "Token expiration is required",
+                            null
+                    )
+            );
+        };
+
+        decoder.setJwtValidator(
+                new DelegatingOAuth2TokenValidator<>(
+                        issuerValidator,
+                        audienceValidator,
+                        expirationValidator
+                )
+        );
+
+        return decoder;
+    }
+}

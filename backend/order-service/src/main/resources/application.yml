@@ -25,3 +25,10 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+
+euroflow:
+  security:
+    jwt:
+      issuer-uri: ${JWT_ISSUER_URI}
+      jwk-set-uri: ${JWT_JWK_SET_URI}
+      audience: ${JWT_AUDIENCE}
