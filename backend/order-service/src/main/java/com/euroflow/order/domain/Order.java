@@ -3,9 +3,9 @@ package com.euroflow.order.domain;
 import java.time.Instant;
 import java.util.UUID;
 
-import jdk.jfr.TransitionTo;
-
 public class Order {
+
+    public static final int MAX_CUSTOMER_REFERENCE_LENGTH = 100;
 
     private final UUID id;
     private final UUID tenantId;
@@ -22,6 +22,12 @@ public class Order {
 
         if (customerReference == null || customerReference.isBlank()) {
             throw new IllegalArgumentException("Customer reference is required");
+        }
+
+        if (customerReference.length() > MAX_CUSTOMER_REFERENCE_LENGTH) {
+            throw new IllegalArgumentException(
+                    "Customer reference must not exceed "
+                            + MAX_CUSTOMER_REFERENCE_LENGTH + " characters");
         }
 
         this.id = UUID.randomUUID();
@@ -56,11 +62,9 @@ public class Order {
     }
 
     private void transitionTo(OrderStatus expected, OrderStatus next) {
-
         if (status != expected) {
             throw new IllegalStateException(
-                "Cannot transition from " + status + " to " + next
-            );
+                    "Cannot transition from " + status + " to " + next);
         }
 
         this.status = next;
