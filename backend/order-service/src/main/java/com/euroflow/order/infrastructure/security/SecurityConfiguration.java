@@ -3,7 +3,7 @@ package com.euroflow.order.infrastructure.security;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
-
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -17,8 +17,9 @@ public class SecurityConfiguration {
 
     @Bean
     public SecurityFilterChain securityFilterChain(
-            HttpSecurity http
-    ) throws Exception {
+            HttpSecurity http,
+            EntraJwtAuthenticationConverter authenticationConverter)
+            throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -38,18 +39,40 @@ public class SecurityConfiguration {
                         .requestMatchers(
                                 "/actuator/health",
                                 "/actuator/health/**"
-                        ).permitAll()
+                        )
+                        .permitAll()
 
                         .requestMatchers(
+                                HttpMethod.GET,
                                 "/api/v1/orders",
                                 "/api/v1/orders/**"
-                        ).authenticated()
+                        )
+                        .hasAnyAuthority(
+                                OrderAuthorities.ROLE_READ,
+                                OrderAuthorities.ROLE_ADMIN,
+                                OrderAuthorities.SCOPE_READ
+                        )
 
-                        .anyRequest().denyAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/v1/orders"
+                        )
+                        .hasAnyAuthority(
+                                OrderAuthorities.ROLE_WRITE,
+                                OrderAuthorities.ROLE_ADMIN,
+                                OrderAuthorities.SCOPE_WRITE
+                        )
+
+                        .anyRequest()
+                        .denyAll()
                 )
 
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> {})
+                        .jwt(jwt -> jwt
+                                .jwtAuthenticationConverter(
+                                        authenticationConverter
+                                )
+                        )
                 );
 
         return http.build();

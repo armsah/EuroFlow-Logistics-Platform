@@ -5,6 +5,7 @@ import com.euroflow.order.application.OrderService;
 import com.euroflow.order.domain.Order;
 import com.euroflow.order.infrastructure.security.JwtTenantResolver;
 import com.euroflow.order.infrastructure.security.SecurityConfiguration;
+import com.euroflow.order.infrastructure.security.OrderAuthorities;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,9 +15,12 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
 
 import java.util.List;
 import java.util.Optional;
@@ -52,6 +56,15 @@ class AuthenticatedOrderControllerTest {
     private UUID otherTenantId;
     private Order order;
 
+    private JwtRequestPostProcessor authorizedJwt() {
+
+        return jwt().authorities(
+            new SimpleGrantedAuthority(
+                    OrderAuthorities.ROLE_ADMIN
+            )
+        );
+    }
+
     @BeforeEach
     void setUp() {
 
@@ -78,7 +91,7 @@ class AuthenticatedOrderControllerTest {
                 .thenReturn(order);
 
         mockMvc.perform(post(BASE_URL)
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", tenantId.toString())))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -104,7 +117,7 @@ class AuthenticatedOrderControllerTest {
                 .thenReturn(List.of(order));
 
         mockMvc.perform(get(BASE_URL)
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", tenantId.toString())))
                         .header("X-Tenant-Id", otherTenantId.toString()))
                 .andExpect(status().isOk())
@@ -125,7 +138,7 @@ class AuthenticatedOrderControllerTest {
                 .thenReturn(Optional.of(order));
 
         mockMvc.perform(get(BASE_URL + "/" + order.getId())
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", tenantId.toString()))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id")
@@ -142,7 +155,7 @@ class AuthenticatedOrderControllerTest {
                 .thenReturn(Optional.empty());
 
         mockMvc.perform(get(BASE_URL + "/" + order.getId())
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", otherTenantId.toString()))))
                 .andExpect(status().isNotFound());
 
@@ -156,7 +169,7 @@ class AuthenticatedOrderControllerTest {
     void shouldRejectMissingTenantClaim() throws Exception {
 
         mockMvc.perform(get(BASE_URL)
-                        .with(jwt()))
+                        .with(authorizedJwt()))
                 .andExpect(status().isForbidden());
 
         verifyNoInteractions(orderService);
@@ -166,7 +179,7 @@ class AuthenticatedOrderControllerTest {
     void shouldRejectMalformedTenantClaim() throws Exception {
 
         mockMvc.perform(get(BASE_URL)
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", "invalid-tenant"))))
                 .andExpect(status().isForbidden());
 
@@ -192,7 +205,7 @@ class AuthenticatedOrderControllerTest {
                 .thenReturn(order);
 
         mockMvc.perform(post(BASE_URL)
-                        .with(jwt().jwt(token ->
+                        .with(authorizedJwt().jwt(token ->
                                 token.claim("tid", tenantId.toString())))
                         .header("X-Tenant-Id", otherTenantId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
