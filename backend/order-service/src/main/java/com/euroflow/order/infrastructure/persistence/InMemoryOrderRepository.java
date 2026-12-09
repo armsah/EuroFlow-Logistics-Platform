@@ -4,6 +4,7 @@ import com.euroflow.order.domain.Order;
 import com.euroflow.order.domain.OrderRepository;
 
 import org.springframework.stereotype.Repository;
+import org.springframework.context.annotation.Profile;
 
 import java.util.List;
 import java.util.Map;
@@ -12,6 +13,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
+@Profile("!postgres")
 public class InMemoryOrderRepository implements OrderRepository {
 
     private final Map<UUID, Order> orders = new ConcurrentHashMap<>();

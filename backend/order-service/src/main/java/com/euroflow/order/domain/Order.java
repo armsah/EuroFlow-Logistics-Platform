@@ -1,6 +1,7 @@
 package com.euroflow.order.domain;
 
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 
 public class Order {
@@ -11,11 +12,29 @@ public class Order {
     private final UUID tenantId;
     private final String customerReference;
     private final Instant createdAt;
+    private final Long version;
 
     private OrderStatus status;
 
     public Order(UUID tenantId, String customerReference) {
+        this(
+                UUID.randomUUID(),
+                tenantId,
+                customerReference,
+                OrderStatus.CREATED,
+                Instant.now(),
+                null
+        );
+    }
 
+    private Order(
+            UUID id,
+            UUID tenantId,
+            String customerReference,
+            OrderStatus status,
+            Instant createdAt,
+            Long version
+    ) {
         if (tenantId == null) {
             throw new IllegalArgumentException("Tenant ID is required");
         }
@@ -27,14 +46,39 @@ public class Order {
         if (customerReference.length() > MAX_CUSTOMER_REFERENCE_LENGTH) {
             throw new IllegalArgumentException(
                     "Customer reference must not exceed "
-                            + MAX_CUSTOMER_REFERENCE_LENGTH + " characters");
+                            + MAX_CUSTOMER_REFERENCE_LENGTH
+                            + " characters"
+            );
         }
 
-        this.id = UUID.randomUUID();
+        if (version != null && version < 0) {
+            throw new IllegalArgumentException("Version cannot be negative");
+        }
+
+        this.id = Objects.requireNonNull(id);
         this.tenantId = tenantId;
         this.customerReference = customerReference;
-        this.createdAt = Instant.now();
-        this.status = OrderStatus.CREATED;
+        this.status = Objects.requireNonNull(status);
+        this.createdAt = Objects.requireNonNull(createdAt);
+        this.version = version;
+    }
+
+    public static Order rehydrate(
+            UUID id,
+            UUID tenantId,
+            String customerReference,
+            OrderStatus status,
+            Instant createdAt,
+            Long version
+    ) {
+        return new Order(
+                id,
+                tenantId,
+                customerReference,
+                status,
+                createdAt,
+                Objects.requireNonNull(version)
+        );
     }
 
     public void reserveInventory() {
@@ -46,7 +90,10 @@ public class Order {
     }
 
     public void createShipment() {
-        transitionTo(OrderStatus.INVENTORY_RESERVED, OrderStatus.SHIPMENT_CREATED);
+        transitionTo(
+                OrderStatus.INVENTORY_RESERVED,
+                OrderStatus.SHIPMENT_CREATED
+        );
     }
 
     public void ship() {
@@ -64,7 +111,8 @@ public class Order {
     private void transitionTo(OrderStatus expected, OrderStatus next) {
         if (status != expected) {
             throw new IllegalStateException(
-                    "Cannot transition from " + status + " to " + next);
+                    "Cannot transition from " + status + " to " + next
+            );
         }
 
         this.status = next;
@@ -88,5 +136,9 @@ public class Order {
 
     public OrderStatus getStatus() {
         return status;
+    }
+
+    public Long getVersion() {
+        return version;
     }
 }
