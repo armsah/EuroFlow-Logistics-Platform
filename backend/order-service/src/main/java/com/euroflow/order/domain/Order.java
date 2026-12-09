@@ -3,12 +3,16 @@ package com.euroflow.order.domain;
 import java.time.Instant;
 import java.util.UUID;
 
+import jdk.jfr.TransitionTo;
+
 public class Order {
 
     private final UUID id;
     private final UUID tenantId;
     private final String customerReference;
     private final Instant createdAt;
+
+    private OrderStatus status;
 
     public Order(UUID tenantId, String customerReference) {
 
@@ -24,6 +28,42 @@ public class Order {
         this.tenantId = tenantId;
         this.customerReference = customerReference;
         this.createdAt = Instant.now();
+        this.status = OrderStatus.CREATED;
+    }
+
+    public void reserveInventory() {
+        transitionTo(OrderStatus.CREATED, OrderStatus.INVENTORY_RESERVED);
+    }
+
+    public void rejectInventory() {
+        transitionTo(OrderStatus.CREATED, OrderStatus.INVENTORY_REJECTED);
+    }
+
+    public void createShipment() {
+        transitionTo(OrderStatus.INVENTORY_RESERVED, OrderStatus.SHIPMENT_CREATED);
+    }
+
+    public void ship() {
+        transitionTo(OrderStatus.SHIPMENT_CREATED, OrderStatus.SHIPPED);
+    }
+
+    public void deliver() {
+        transitionTo(OrderStatus.SHIPPED, OrderStatus.DELIVERED);
+    }
+
+    public void cancel() {
+        transitionTo(OrderStatus.CREATED, OrderStatus.CANCELLED);
+    }
+
+    private void transitionTo(OrderStatus expected, OrderStatus next) {
+
+        if (status != expected) {
+            throw new IllegalStateException(
+                "Cannot transition from " + status + " to " + next
+            );
+        }
+
+        this.status = next;
     }
 
     public UUID getId() {
@@ -40,5 +80,9 @@ public class Order {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public OrderStatus getStatus() {
+        return status;
     }
 }
