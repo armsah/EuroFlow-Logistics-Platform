@@ -8,7 +8,7 @@ public interface OrderRepository {
 
     Order save(Order order);
 
-    Optional<Order> findByIdandTenantId(UUID id, UUID tenantId);
+    Optional<Order> findByIdAndTenantId(UUID id, UUID tenantId);
 
     List<Order> findAllByTenantId(UUID tenantId);
 }
