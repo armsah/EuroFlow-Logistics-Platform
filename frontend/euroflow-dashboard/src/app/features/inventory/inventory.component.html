@@ -1,30 +1,284 @@
-<section class="page-header">
-  <span class="eyebrow">LOGISTICS OPERATIONS</span>
-
+<header class="page-header">
   <h1>Inventory Management</h1>
+  <p>Monitor stock availability, reservations and replenishments.</p>
+</header>
 
-  <p>Manage stock availability and inventory reservations.</p>
+<section class="metrics-grid" aria-label="Inventory metrics">
+  <article class="panel metric">
+    <span>Inventory items</span>
+    <strong>{{ items().length }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Total stock</span>
+    <strong>{{ totalStock() }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Reserved stock</span>
+    <strong>{{ reservedStock() }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Available stock</span>
+    <strong>{{ availableStock() }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Low or unavailable SKUs</span>
+    <strong>{{ lowStockCount() }}</strong>
+  </article>
 </section>
 
-<section class="panel">
-  <h2>Module Capabilities</h2>
+@if (error(); as failure) {
+  <section class="error-banner" role="alert">
+    <p>{{ failure.message }}</p>
 
-  <ul class="capability-list">
-    <li>Inventory item registration</li>
-    <li>Stock replenishment</li>
-    <li>Reserved and available stock monitoring</li>
-  </ul>
-</section>
+    @if (failure.authenticationRequired) {
+      <button
+        type="button"
+        [disabled]="busy()"
+        (click)="recoverAuthentication()">
+        Renew authentication
+      </button>
+    }
+  </section>
+}
 
-<section class="panel">
-  <h2>Operational Data</h2>
+@if (success()) {
+  <p class="success-banner" role="status">
+    {{ success() }}
+  </p>
+}
 
-  <div class="empty-state">
-    <strong>API integration pending</strong>
+<div class="operations-grid">
+  <section class="panel">
+    <h2>Create Inventory Item</h2>
 
-    <p>
-      Live operational data will become available
-      after authenticated backend integration.
-    </p>
+    <form
+      [formGroup]="createForm"
+      (ngSubmit)="createItem()"
+      novalidate>
+
+      <div class="form-field">
+        <label for="create-sku">Product SKU</label>
+
+        <input
+          id="create-sku"
+          formControlName="sku"
+          maxlength="100"
+          required
+          placeholder="SKU-001">
+
+        @if (
+          createForm.controls.sku.touched &&
+          createForm.controls.sku.invalid
+        ) {
+          <small class="validation-error">
+            Enter a non-blank SKU of up to 100 characters.
+          </small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="initial-quantity">Initial quantity</label>
+
+        <input
+          id="initial-quantity"
+          type="number"
+          formControlName="initialQuantity"
+          min="0"
+          max="2147483647"
+          step="1"
+          required>
+
+        @if (
+          createForm.controls.initialQuantity.touched &&
+          createForm.controls.initialQuantity.invalid
+        ) {
+          <small class="validation-error">
+            Enter a non-negative whole number.
+          </small>
+        }
+      </div>
+
+      <button
+        type="submit"
+        class="primary-button"
+        [disabled]="busy()">
+        {{ submitting() ? 'Creating item...' : 'Create item' }}
+      </button>
+    </form>
+  </section>
+
+  <section class="panel">
+    <h2>Replenish Stock</h2>
+
+    <form
+      [formGroup]="replenishForm"
+      (ngSubmit)="replenishStock()"
+      novalidate>
+
+      <div class="form-field">
+        <label for="replenish-sku">Product SKU</label>
+
+        <input
+          id="replenish-sku"
+          formControlName="sku"
+          maxlength="100"
+          required
+          placeholder="Existing SKU">
+
+        @if (
+          replenishForm.controls.sku.touched &&
+          replenishForm.controls.sku.invalid
+        ) {
+          <small class="validation-error">
+            Enter a valid product SKU.
+          </small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="replenish-quantity">
+          Additional quantity
+        </label>
+
+        <input
+          id="replenish-quantity"
+          type="number"
+          formControlName="quantity"
+          min="1"
+          max="2147483647"
+          step="1"
+          required>
+
+        @if (
+          replenishForm.controls.quantity.touched &&
+          replenishForm.controls.quantity.invalid
+        ) {
+          <small class="validation-error">
+            Enter a positive whole number.
+          </small>
+        }
+      </div>
+
+      <button
+        type="submit"
+        class="primary-button"
+        [disabled]="busy()">
+        {{ replenishing() ? 'Replenishing...' : 'Replenish stock' }}
+      </button>
+    </form>
+  </section>
+</div>
+
+<section class="panel inventory-panel">
+  <div class="section-header">
+    <h2>Operational Inventory</h2>
+
+    <button
+      type="button"
+      [disabled]="busy()"
+      (click)="loadItems()">
+      {{ loading() ? 'Refreshing...' : 'Refresh inventory' }}
+    </button>
   </div>
+
+  <div class="filters">
+    <div class="form-field">
+      <label for="inventory-search">Search inventory</label>
+
+      <input
+        id="inventory-search"
+        type="search"
+        placeholder="SKU or inventory ID"
+        [value]="search()"
+        (input)="updateSearch($event)">
+    </div>
+
+    <div class="form-field">
+      <label for="stock-filter">Stock availability</label>
+
+      <select
+        id="stock-filter"
+        [value]="stockFilter()"
+        (change)="updateStockFilter($event)">
+
+        <option value="ALL">All inventory</option>
+        <option value="AVAILABLE">Available</option>
+        <option value="LOW_STOCK">Low stock</option>
+        <option value="OUT_OF_STOCK">Out of stock</option>
+      </select>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p role="status">Loading inventory...</p>
+  }
+
+  @if (!loading() && loaded() && filteredItems().length === 0) {
+    <p class="empty-state">No matching inventory items found.</p>
+  }
+
+  @if (filteredItems().length > 0) {
+    <div class="table-container">
+      <table>
+        <caption>Tenant-scoped inventory records</caption>
+
+        <thead>
+          <tr>
+            <th scope="col">SKU</th>
+            <th scope="col">Total</th>
+            <th scope="col">Reserved</th>
+            <th scope="col">Available</th>
+            <th scope="col">Reservation utilization</th>
+            <th scope="col">Stock status</th>
+            <th scope="col">Created</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (item of filteredItems(); track item.id) {
+            <tr>
+              <td class="sku">{{ item.sku }}</td>
+              <td>{{ item.totalQuantity }}</td>
+              <td>{{ item.reservedQuantity }}</td>
+              <td>{{ item.availableQuantity }}</td>
+
+              <td>
+                <div class="reservation-meter">
+                  <progress
+                    [value]="reservationPercentage(item)"
+                    max="100"
+                    [attr.aria-label]="'Reserved stock percentage for ' + item.sku">
+                  </progress>
+
+                  <span>{{ reservationPercentage(item) }}%</span>
+                </div>
+              </td>
+
+              <td>
+                <app-stock-status
+                  [availableQuantity]="item.availableQuantity" />
+              </td>
+
+              <td>{{ item.createdAt | date:'medium' }}</td>
+
+              <td>
+                <button
+                  type="button"
+                  [disabled]="busy()"
+                  [attr.aria-label]="'Replenish ' + item.sku"
+                  (click)="selectForReplenishment(item)">
+                  Replenish
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 </section>
