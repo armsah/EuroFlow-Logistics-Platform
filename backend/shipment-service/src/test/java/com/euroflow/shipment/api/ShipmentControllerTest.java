@@ -1,15 +1,16 @@
 package com.euroflow.shipment.api;
 
-import com.euroflow.shipment.application.*;
-import com.euroflow.shipment.domain.Shipment;
-import com.euroflow.shipment.infrastructure.ShipmentSecurityConfiguration;
-import com.euroflow.shipment.infrastructure.security.*;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -19,17 +20,24 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.JwtRequestPostProcessor;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-
-import static org.mockito.Mockito.*;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import com.euroflow.shipment.application.ShipmentAction;
+import com.euroflow.shipment.application.ShipmentNotFoundException;
+import com.euroflow.shipment.application.ShipmentService;
+import com.euroflow.shipment.application.ShipmentLifecycleService;
+import com.euroflow.shipment.domain.Shipment;
+import com.euroflow.shipment.infrastructure.ShipmentSecurityConfiguration;
+import com.euroflow.shipment.infrastructure.security.ShipmentAuthorities;
+import com.euroflow.shipment.infrastructure.security.ShipmentJwtAuthenticationConverter;
+import com.euroflow.shipment.infrastructure.security.ShipmentTenantResolver;
 
 @WebMvcTest(ShipmentController.class)
 @Import({
@@ -47,6 +55,9 @@ class ShipmentControllerTest {
 
     @MockitoBean
     private ShipmentService service;
+
+    @MockitoBean
+    private ShipmentLifecycleService lifecycleService;
 
     @MockitoBean
     private JwtDecoder jwtDecoder;
@@ -213,7 +224,7 @@ class ShipmentControllerTest {
 
         shipment.prepareForDispatch();
 
-        when(service.executeAction(
+        when(lifecycleService.executeAction(
                 tenantId,
                 shipment.getId(),
                 ShipmentAction.PREPARE
@@ -289,7 +300,7 @@ class ShipmentControllerTest {
     void shouldReturnConflictForInvalidTransition()
             throws Exception {
 
-        when(service.executeAction(
+        when(lifecycleService.executeAction(
                 tenantId,
                 shipment.getId(),
                 ShipmentAction.DELIVER
@@ -312,7 +323,7 @@ class ShipmentControllerTest {
     void shouldReturnNotFoundForMissingShipmentAction()
             throws Exception {
 
-        when(service.executeAction(
+        when(lifecycleService.executeAction(
                 tenantId,
                 shipment.getId(),
                 ShipmentAction.PREPARE
@@ -337,7 +348,7 @@ class ShipmentControllerTest {
     void shouldReturnConflictForConcurrentModification()
             throws Exception {
 
-        when(service.executeAction(
+        when(lifecycleService.executeAction(
                 tenantId,
                 shipment.getId(),
                 ShipmentAction.PREPARE
@@ -363,7 +374,7 @@ class ShipmentControllerTest {
     @Test
     void shouldNotExposeDatabaseErrorDetails() throws Exception {
 
-        when(service.executeAction(
+        when(lifecycleService.executeAction(
                 tenantId,
                 shipment.getId(),
                 ShipmentAction.PREPARE

@@ -1,10 +1,11 @@
 package com.euroflow.order.domain;
 
-import org.junit.jupiter.api.Test;
-
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import org.junit.jupiter.api.Test;
 
 class OrderTest {
 
@@ -77,14 +78,107 @@ class OrderTest {
     }
 
     @Test
-    void shouldPreventCancellationAfterInventoryReservation() {
-        Order order = new Order(tenantId, "REF-001");
+    void shouldAllowCancellationAfterInventoryReservation() {
+
+        Order order = new Order(
+            UUID.randomUUID(),
+            "REF-001"
+        );
 
         order.reserveInventory();
 
-        assertThrows(IllegalStateException.class, order::cancel);
-        assertEquals(OrderStatus.INVENTORY_RESERVED, order.getStatus());
+        order.cancel();
+
+        assertEquals(
+            OrderStatus.CANCELLED,
+            order.getStatus()
+        );
     }
 
+    @Test
+    void shouldAllowCancellationAfterShipmentCreation() {
+
+        Order order = new Order(
+            UUID.randomUUID(),
+            "REF-001"
+        );
+
+        order.reserveInventory();
+        order.createShipment();
+        order.cancel();
+
+        assertEquals(
+            OrderStatus.CANCELLED,
+            order.getStatus()
+        );
+    }
+
+    @Test
+    void shouldPreventCancellationAfterDispatch() {
+
+        Order order = new Order(
+            UUID.randomUUID(),
+            "REF-001"
+        );
+
+        order.reserveInventory();
+        order.createShipment();
+        order.ship();
+
+        assertThrows(
+            IllegalStateException.class,
+            order::cancel
+        );
+
+        assertEquals(
+            OrderStatus.SHIPPED,
+            order.getStatus()
+        );
+    }
+
+    @Test
+    void shouldPreventCancellationAfterDelivery() {
+
+        Order order = new Order(
+            UUID.randomUUID(),
+            "REF-001"
+        );
+
+        order.reserveInventory();
+        order.createShipment();
+        order.ship();
+        order.deliver();
+
+        assertThrows(
+            IllegalStateException.class,
+            order::cancel
+        );
+
+        assertEquals(
+            OrderStatus.DELIVERED,
+            order.getStatus()
+        );
+    }
+
+    @Test
+    void shouldPreventCancellationAfterInventoryRejection() {
+
+        Order order = new Order(
+            UUID.randomUUID(),
+            "REF-001"
+        );
+
+        order.rejectInventory();
+
+        assertThrows(
+            IllegalStateException.class,
+            order::cancel
+        );
+
+        assertEquals(
+            OrderStatus.INVENTORY_REJECTED,
+            order.getStatus()
+        );
+    }
 
 }

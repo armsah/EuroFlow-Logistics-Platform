@@ -191,9 +191,17 @@ public class Order {
     }
 
     public void cancel() {
-        transitionTo(
-                OrderStatus.CREATED,
-                OrderStatus.CANCELLED);
+
+        if (status != OrderStatus.CREATED
+            && status != OrderStatus.INVENTORY_RESERVED
+            && status != OrderStatus.SHIPMENT_CREATED) {
+
+            throw new IllegalStateException(
+                "Order cannot be cancelled in status " + status
+            );
+        }
+
+        status = OrderStatus.CANCELLED;
     }
 
     private void transitionTo(

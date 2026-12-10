@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,8 +24,13 @@ import com.euroflow.events.EventCodec;
 import com.euroflow.events.EventEnvelope;
 import com.euroflow.events.EventType;
 import com.euroflow.events.InventoryRejectedPayload;
+import com.euroflow.events.InventoryReleaseRequestedPayload;
 import com.euroflow.events.OrderCreatedPayload;
+import com.euroflow.events.ShipmentEventStatus;
+import com.euroflow.events.ShipmentStatusChangedPayload;
+
 import com.euroflow.inventory.application.CreateInventoryItemCommand;
+import com.euroflow.inventory.application.InventoryCompensationService;
 import com.euroflow.inventory.application.InventoryReservationService;
 import com.euroflow.inventory.application.InventoryService;
 
@@ -364,4 +370,161 @@ class InventoryReservationIntegrationTest {
                 EventType.INVENTORY_REJECTED,
                 response().eventType());
     }
+
+
+    @Autowired
+    private InventoryCompensationService compensation;
+
+    @Test
+    void shouldReleaseReservationExactlyOnce() {
+
+        UUID orderId = UUID.randomUUID();
+
+        var created = EventEnvelope.create(
+                EventType.ORDER_CREATED,
+                tenantId,
+                orderId,
+                orderId,
+                null,
+                "order-service",
+
+                new OrderCreatedPayload(
+                        orderId,
+                        "REF-002",
+                        "SKU-001",
+                        25
+                )
+        );
+
+        reservationService.processOrderCreated(created);
+
+        UUID reservationId = jdbc.queryForObject("""
+                SELECT id
+                FROM inventory_reservations
+                WHERE tenant_id = ?
+                  AND order_id = ?
+                """,
+                UUID.class,
+                tenantId,
+                orderId
+        );
+
+        var release = EventEnvelope.create(
+                EventType.INVENTORY_RELEASE_REQUESTED,
+                tenantId,
+                orderId,
+                orderId,
+                created.eventId(),
+                "order-service",
+
+                new InventoryReleaseRequestedPayload(
+                        orderId,
+                        reservationId,
+                        "SHIPMENT_CANCELLED"
+                )
+        );
+
+        compensation.process(release);
+        compensation.process(release);
+
+        var item = inventoryService.getItemBySku(
+                tenantId,
+                "SKU-001"
+        ).orElseThrow();
+
+        assertEquals(100, item.getTotalQuantity());
+        assertEquals(0, item.getReservedQuantity());
+        assertEquals(100, item.getAvailableQuantity());
+
+        assertEquals(
+                "RELEASED",
+                jdbc.queryForObject("""
+                        SELECT status
+                        FROM inventory_reservations
+                        WHERE id = ?
+                        """,
+                        String.class,
+                        reservationId
+                )
+        );
+
+        assertEquals(
+                1L,
+                jdbc.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM outbox_events
+                        WHERE event_type = 'INVENTORY_RELEASED'
+                        """,
+                        Long.class
+                )
+        );
+    }
+
+    @Test
+    void shouldConsumeReservationExactlyOnce() {
+
+        UUID orderId = UUID.randomUUID();
+
+        var created = EventEnvelope.create(
+                EventType.ORDER_CREATED,
+                tenantId,
+                orderId,
+                orderId,
+                null,
+                "order-service",
+
+                new OrderCreatedPayload(
+                        orderId,
+                        "REF-003",
+                        "SKU-001",
+                        25
+                )
+        );
+
+        reservationService.processOrderCreated(created);
+
+        var dispatched = EventEnvelope.create(
+                EventType.SHIPMENT_STATUS_CHANGED,
+                tenantId,
+                orderId,
+                orderId,
+                null,
+                "shipment-service",
+
+                new ShipmentStatusChangedPayload(
+                        orderId,
+                        UUID.randomUUID(),
+                        ShipmentEventStatus.READY_FOR_DISPATCH,
+                        ShipmentEventStatus.IN_TRANSIT,
+                        2
+                )
+        );
+
+        compensation.process(dispatched);
+        compensation.process(dispatched);
+
+        var item = inventoryService.getItemBySku(
+                tenantId,
+                "SKU-001"
+        ).orElseThrow();
+
+        assertEquals(75, item.getTotalQuantity());
+        assertEquals(0, item.getReservedQuantity());
+        assertEquals(75, item.getAvailableQuantity());
+
+        assertEquals(
+                "CONSUMED",
+                jdbc.queryForObject("""
+                        SELECT status
+                        FROM inventory_reservations
+                        WHERE tenant_id = ?
+                          AND order_id = ?
+                        """,
+                        String.class,
+                        tenantId,
+                        orderId
+                )
+        );
+    }
+
 }
