@@ -1,0 +1,1 @@
+CREATE DATABASE euroflow_inventory;
