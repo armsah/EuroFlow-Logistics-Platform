@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "required": [
+    "global",
+    "existingSecret",
+    "existingDashboardConfigMap",
+    "applications",
+    "backend",
+    "dashboard",
+    "autoscaling"
+  ],
+  "properties": {
+    "global": {
+      "type": "object",
+      "required": [
+        "environment",
+        "imageRegistry",
+        "imageRepository",
+        "imageTag",
+        "imagePullPolicy"
+      ],
+      "properties": {
+        "environment": {
+          "enum": ["local", "azure", "aws"]
+        },
+        "imageRegistry": {
+          "type": "string"
+        },
+        "imageRepository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imageTag": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imagePullPolicy": {
+          "enum": ["Always", "IfNotPresent", "Never"]
+        },
+        "imagePullSecrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    "existingSecret": {
+      "type": "string",
+      "minLength": 1
+    },
+    "existingDashboardConfigMap": {
+      "type": "string",
+      "minLength": 1
+    },
+    "applications": {
+      "type": "object",
+      "required": [
+        "order-service",
+        "inventory-service",
+        "shipment-service",
+        "dashboard"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "order-service": {
+          "allOf": [
+            {"$ref": "#/definitions/backendApplication"},
+            {
+              "properties": {
+                "port": {"const": 8081},
+                "portVariable": {"const": "SERVER_PORT"}
+              }
+            }
+          ]
+        },
+        "inventory-service": {
+          "allOf": [
+            {"$ref": "#/definitions/backendApplication"},
+            {
+              "properties": {
+                "port": {"const": 8083},
+                "portVariable": {"const": "INVENTORY_SERVER_PORT"}
+              }
+            }
+          ]
+        },
+        "shipment-service": {
+          "allOf": [
+            {"$ref": "#/definitions/backendApplication"},
+            {
+              "properties": {
+                "port": {"const": 8084},
+                "portVariable": {"const": "SHIPMENT_SERVER_PORT"}
+              }
+            }
+          ]
+        },
+        "dashboard": {
+          "type": "object",
+          "required": ["component", "port", "replicas"],
+          "properties": {
+            "component": {"const": "frontend"},
+            "port": {"const": 8080},
+            "replicas": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          }
+        }
+      }
+    },
+    "autoscaling": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "minReplicas",
+        "maxReplicas",
+        "targetCPUUtilizationPercentage"
+      ],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "minReplicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "maxReplicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "targetCPUUtilizationPercentage": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        }
+      }
+    },
+    "podDisruptionBudget": {
+      "type": "object",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "maxUnavailable": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  },
+  "definitions": {
+    "backendApplication": {
+      "type": "object",
+      "required": ["component", "port", "portVariable", "replicas"],
+      "properties": {
+        "component": {"const": "backend"},
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535
+        },
+        "portVariable": {
+          "type": "string",
+          "minLength": 1
+        },
+        "replicas": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      }
+    }
+  }
+}

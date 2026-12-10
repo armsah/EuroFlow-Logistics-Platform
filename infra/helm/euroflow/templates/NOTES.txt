@@ -1,0 +1,26 @@
+EuroFlow {{ .Chart.AppVersion }}
+
+Release: {{ .Release.Name }}
+Namespace: {{ .Release.Namespace }}
+Environment: {{ .Values.global.environment }}
+
+Inspect applications:
+
+  kubectl -n {{ .Release.Namespace }} get deployments,pods,services
+
+Access dashboard locally:
+
+  kubectl -n {{ .Release.Namespace }} port-forward service/dashboard 4200:8080
+
+Run application connectivity tests:
+
+  helm test {{ .Release.Name }} -n {{ .Release.Namespace }} --logs
+
+Required external configuration:
+
+  Secret: {{ .Values.existingSecret }}
+  ConfigMap: {{ .Values.existingDashboardConfigMap }}
+
+PostgreSQL and Kafka must be provisioned separately.
+
+Only one EuroFlow application release is supported per namespace.

@@ -1,0 +1,21 @@
+global:
+  environment: azure
+  imageRegistry: replace-with-acr.azurecr.io
+  imagePullPolicy: Always
+
+backend:
+  config:
+    POSTGRES_HOST: replace-with-postgres.postgres.database.azure.com
+    KAFKA_BOOTSTRAP_SERVERS: replace-with-kafka-endpoint:9092
+    SPRING_DATASOURCE_HIKARI_DATA_SOURCE_PROPERTIES_SSLMODE: require
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+
+podDisruptionBudget:
+  enabled: true
+
+nodeSelector:
+  kubernetes.io/os: linux

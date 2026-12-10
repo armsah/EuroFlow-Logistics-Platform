@@ -1,0 +1,138 @@
+{{- range $name, $app := .Values.applications }}
+{{- $backend := eq $app.component "backend" }}
+{{- $settings := ternary $.Values.backend $.Values.dashboard $backend }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "euroflow.labels" $ | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+    app.kubernetes.io/component: {{ $app.component }}
+spec:
+  {{- if not $.Values.autoscaling.enabled }}
+  replicas: {{ $app.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  minReadySeconds: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "euroflow.selectorLabels" (dict "root" $ "name" $name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "euroflow.selectorLabels" (dict "root" $ "name" $name) | nindent 8 }}
+        app.kubernetes.io/component: {{ $app.component }}
+        app.kubernetes.io/part-of: euroflow
+      annotations:
+        {{- if $backend }}
+        checksum/config: {{ toJson $.Values.backend.config | sha256sum | quote }}
+        {{- else }}
+        checksum/config: {{ $.Files.Get "files/dashboard-nginx.conf" | sha256sum | quote }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ $.Values.serviceAccount.name }}
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: {{ $settings.terminationGracePeriodSeconds }}
+      {{- with $.Values.global.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ ternary 10001 101 $backend }}
+        runAsGroup: {{ ternary 10001 101 $backend }}
+        fsGroup: {{ ternary 10001 101 $backend }}
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: {{ $name }}
+          image: {{ include "euroflow.image" (dict "root" $ "name" $name) | quote }}
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ $app.port }}
+              protocol: TCP
+          envFrom:
+            {{- if $backend }}
+            - configMapRef:
+                name: {{ include "euroflow.backendConfigName" $ }}
+            - secretRef:
+                name: {{ required "existingSecret is required" $.Values.existingSecret }}
+            {{- else }}
+            - configMapRef:
+                name: {{ required "existingDashboardConfigMap is required" $.Values.existingDashboardConfigMap }}
+            {{- end }}
+          {{- if $backend }}
+          env:
+            - name: {{ $app.portVariable }}
+              value: {{ $app.port | quote }}
+          {{- end }}
+          resources:
+            {{- toYaml $settings.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          startupProbe:
+            httpGet:
+              path: {{ ternary "/actuator/health/liveness" "/healthz" $backend }}
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: {{ ternary 60 30 $backend }}
+          readinessProbe:
+            httpGet:
+              path: {{ ternary "/actuator/health/readiness" "/healthz" $backend }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: {{ ternary "/actuator/health/liveness" "/healthz" $backend }}
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          volumeMounts:
+            - name: temporary-storage
+              mountPath: /tmp
+            {{- if not $backend }}
+            - name: nginx-configuration
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: temporary-storage
+          emptyDir:
+            sizeLimit: {{ $settings.temporaryStorage }}
+        {{- if not $backend }}
+        - name: nginx-configuration
+          configMap:
+            name: {{ include "euroflow.nginxConfigName" $ }}
+        {{- end }}
+      {{- with $.Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $.Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}

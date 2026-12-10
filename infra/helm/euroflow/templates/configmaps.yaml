@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "euroflow.backendConfigName" . }}
+  labels:
+    {{- include "euroflow.labels" . | nindent 4 }}
+data:
+  {{- range $key, $value := .Values.backend.config }}
+  {{ $key }}: {{ $value | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "euroflow.nginxConfigName" . }}
+  labels:
+    {{- include "euroflow.labels" . | nindent 4 }}
+data:
+  default.conf: |
+    {{- .Files.Get "files/dashboard-nginx.conf" | nindent 4 }}

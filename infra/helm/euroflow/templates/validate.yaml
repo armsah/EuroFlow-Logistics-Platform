@@ -1,0 +1,18 @@
+{{- if .Values.autoscaling.enabled }}
+{{- if gt (int .Values.autoscaling.minReplicas) (int .Values.autoscaling.maxReplicas) }}
+{{- fail "autoscaling.minReplicas must not exceed autoscaling.maxReplicas" }}
+{{- end }}
+{{- end }}
+{{- if .Values.podDisruptionBudget.enabled }}
+{{- if .Values.autoscaling.enabled }}
+{{- if ge (int .Values.podDisruptionBudget.maxUnavailable) (int .Values.autoscaling.minReplicas) }}
+{{- fail "podDisruptionBudget.maxUnavailable must be below minimum replicas" }}
+{{- end }}
+{{- else }}
+{{- range $name, $app := .Values.applications }}
+{{- if ge (int $.Values.podDisruptionBudget.maxUnavailable) (int $app.replicas) }}
+{{- fail (printf "PodDisruptionBudget permits loss of all replicas for %s" $name) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

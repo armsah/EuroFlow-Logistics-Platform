@@ -1,0 +1,126 @@
+global:
+  environment: local
+  imageRegistry: ""
+  imageRepository: euroflow
+  imageTag: "0.1.0"
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+serviceAccount:
+  name: euroflow-application
+
+existingSecret: euroflow-backend-secrets
+existingDashboardConfigMap: euroflow-dashboard-config
+
+backend:
+  config:
+    SPRING_PROFILES_ACTIVE: postgres
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: "5432"
+    POSTGRES_DB: euroflow_orders
+    INVENTORY_POSTGRES_DB: euroflow_inventory
+    SHIPMENT_POSTGRES_DB: euroflow_shipments
+    KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+    KAFKA_MESSAGING_ENABLED: "true"
+    KAFKA_LISTENER_ENABLED: "true"
+    KAFKA_TOPIC_PARTITIONS: "3"
+    KAFKA_TOPIC_REPLICATION_FACTOR: "1"
+    KAFKA_RETRY_INTERVAL_MS: "2000"
+    KAFKA_MAX_RETRIES: "5"
+    OUTBOX_SCHEDULING_ENABLED: "true"
+    OUTBOX_BATCH_SIZE: "20"
+    OUTBOX_POLL_INTERVAL_MS: "2000"
+    OUTBOX_MAX_ATTEMPTS: "10"
+    DEFERRED_MAX_ATTEMPTS: "30"
+    DEFERRED_BATCH_SIZE: "20"
+    DEFERRED_POLL_INTERVAL_MS: "5000"
+    SERVER_ADDRESS: "0.0.0.0"
+    INVENTORY_SERVER_ADDRESS: "0.0.0.0"
+    SHIPMENT_SERVER_ADDRESS: "0.0.0.0"
+    MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED: "true"
+    JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Duser.timezone=UTC"
+
+  resources:
+    requests:
+      cpu: 250m
+      memory: 384Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+  temporaryStorage: 128Mi
+  terminationGracePeriodSeconds: 45
+
+dashboard:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 128Mi
+
+  temporaryStorage: 64Mi
+  terminationGracePeriodSeconds: 20
+
+applications:
+  order-service:
+    component: backend
+    port: 8081
+    portVariable: SERVER_PORT
+    replicas: 1
+
+  inventory-service:
+    component: backend
+    port: 8083
+    portVariable: INVENTORY_SERVER_PORT
+    replicas: 1
+
+  shipment-service:
+    component: backend
+    port: 8084
+    portVariable: SHIPMENT_SERVER_PORT
+    replicas: 1
+
+  dashboard:
+    component: frontend
+    port: 8080
+    replicas: 1
+
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: false
+  maxUnavailable: 1
+
+resourceQuota:
+  enabled: true
+  hard:
+    requests.cpu: "12"
+    requests.memory: 24Gi
+    limits.cpu: "24"
+    limits.memory: 40Gi
+    pods: "40"
+    services: "20"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+
+limitRange:
+  enabled: true
+  defaultRequest:
+    cpu: 100m
+    memory: 128Mi
+  default:
+    cpu: "1"
+    memory: 1Gi
+  max:
+    cpu: "2"
+    memory: 2Gi
+
+nodeSelector: {}
+tolerations: []
+affinity: {}

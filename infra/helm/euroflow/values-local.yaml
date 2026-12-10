@@ -1,0 +1,10 @@
+global:
+  environment: local
+  imageRegistry: ""
+  imagePullPolicy: IfNotPresent
+
+autoscaling:
+  enabled: false
+
+podDisruptionBudget:
+  enabled: false
