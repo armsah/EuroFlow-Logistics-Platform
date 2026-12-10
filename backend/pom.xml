@@ -57,6 +57,7 @@
     <modules>
         <module>order-service</module>
         <module>inventory-service</module>
+        <module>shipment-service</module>
     </modules>
 
 </project>
