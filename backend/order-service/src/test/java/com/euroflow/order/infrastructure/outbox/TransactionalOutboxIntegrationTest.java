@@ -107,6 +107,7 @@ class TransactionalOutboxIntegrationTest {
     void setUp() {
 
         jdbcTemplate.update("DELETE FROM outbox_events");
+        jdbcTemplate.update("DELETE FROM order_sagas");
         jdbcTemplate.update("DELETE FROM orders");
 
         tenantId = UUID.randomUUID();

@@ -81,6 +81,7 @@ class PostgresOrderRepositoryTest {
 
     @BeforeEach
     void setUp() {
+        jdbcTemplate.update("DELETE FROM order_sagas");
         jdbcTemplate.update("DELETE FROM orders");
 
         tenantA = UUID.randomUUID();

@@ -102,7 +102,7 @@ euroflow:
       issuer-uri: ${JWT_ISSUER_URI}
       jwk-set-uri: ${JWT_JWK_SET_URI}
       audience: ${JWT_AUDIENCE}
-      
+
   outbox:
     batch-size: ${OUTBOX_BATCH_SIZE:20}
     poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
