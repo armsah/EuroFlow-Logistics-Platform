@@ -20,12 +20,15 @@ frontend:quality:
   script:
     - npm run typecheck
     - npm run lint
-    - npm run test:ci -- --reporters=default --reporters=junit --outputFile=junit.xml
+    - npm run test:coverage -- --reporters=default --reporters=junit --outputFile=junit.xml
   artifacts:
     when: always
     expire_in: 7 days
     reports:
       junit: frontend/euroflow-dashboard/junit.xml
+
+    paths:
+      - frontend/euroflow-dashboard/coverage/
 
 frontend:build:
   extends: .frontend-base

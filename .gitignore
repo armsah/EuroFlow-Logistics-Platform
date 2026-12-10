@@ -88,3 +88,9 @@ backend.hcl
 dependency-check-report.*
 gitleaks-report.json
 trivy-report.json
+
+# Code quality artifacts
+/.sonar/
+.scannerwork/
+quality-reports/
+sonar-report.json

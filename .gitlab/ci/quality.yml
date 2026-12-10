@@ -1,0 +1,31 @@
+sonarqube:quality:
+  stage: scan
+  image:
+    name: sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  variables:
+    SONAR_USER_HOME: "$CI_PROJECT_DIR/.sonar"
+    GIT_DEPTH: "0"
+  cache:
+    key: sonar-scanner
+    paths:
+      - .sonar/cache/
+    policy: pull-push
+  allow_failure: false
+  dependencies:
+    - backend:test
+    - frontend:quality
+  script:
+    - test -n "$SONAR_HOST_URL"
+    - test -n "$SONAR_TOKEN"
+    - test -s backend/event-contracts/target/site/jacoco/jacoco.xml
+    - test -s backend/order-service/target/site/jacoco/jacoco.xml
+    - test -s backend/inventory-service/target/site/jacoco/jacoco.xml
+    - test -s backend/shipment-service/target/site/jacoco/jacoco.xml
+    - test -n "$(find frontend/euroflow-dashboard/coverage -name lcov.info -size +0c -print -quit)"
+    - sonar-scanner -Dsonar.qualitygate.wait=true
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - .scannerwork/report-task.txt

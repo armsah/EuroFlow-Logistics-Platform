@@ -1,6 +1,10 @@
 package com.euroflow.shipment.infrastructure.messaging;
 
-import com.euroflow.events.*;
+import com.euroflow.events.EventCodec;
+import com.euroflow.events.EventEnvelope;
+import com.euroflow.events.EventTopics;
+import com.euroflow.events.EventType;
+import com.euroflow.events.OrderCreatedPayload;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,9 +14,14 @@ import org.springframework.kafka.support.SendResult;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.anyString;
 
 class KafkaEventPublisherTest {
 

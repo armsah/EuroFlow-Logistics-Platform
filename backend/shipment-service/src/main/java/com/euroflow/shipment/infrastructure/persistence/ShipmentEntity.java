@@ -3,7 +3,13 @@ package com.euroflow.shipment.infrastructure.persistence;
 import com.euroflow.shipment.domain.Shipment;
 import com.euroflow.shipment.domain.ShipmentStatus;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Table;
+import jakarta.persistence.Id;
+import jakarta.persistence.Column;
+import jakarta.persistence.Version;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 
 import java.time.Instant;
 import java.util.UUID;

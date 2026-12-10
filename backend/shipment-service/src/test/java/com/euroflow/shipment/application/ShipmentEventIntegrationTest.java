@@ -1,6 +1,12 @@
 package com.euroflow.shipment.application;
 
-import com.euroflow.events.*;
+import com.euroflow.events.EventCodec;
+import com.euroflow.events.EventEnvelope;
+import com.euroflow.events.EventType;
+import com.euroflow.events.InventoryReservedPayload;
+import com.euroflow.events.ShipmentCreatedPayload;
+import com.euroflow.events.ShipmentEventStatus;
+import com.euroflow.events.ShipmentStatusChangedPayload;
 
 import java.util.UUID;
 
@@ -19,11 +25,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-import com.euroflow.events.EventCodec;
-import com.euroflow.events.EventEnvelope;
-import com.euroflow.events.EventType;
-import com.euroflow.events.InventoryReservedPayload;
-import com.euroflow.events.ShipmentCreatedPayload;
 
 @Testcontainers
 @SpringBootTest(

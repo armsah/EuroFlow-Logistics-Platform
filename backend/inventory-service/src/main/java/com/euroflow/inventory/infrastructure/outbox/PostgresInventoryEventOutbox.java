@@ -2,7 +2,6 @@ package com.euroflow.inventory.infrastructure.outbox;
 
 import java.sql.Timestamp;
 
-import org.springframework.context.annotation.Profile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;

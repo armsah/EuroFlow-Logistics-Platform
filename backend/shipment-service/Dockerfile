@@ -5,6 +5,7 @@ FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /workspace
 
 COPY pom.xml ./pom.xml
+COPY config/ config/
 COPY event-contracts/pom.xml event-contracts/pom.xml
 COPY order-service/pom.xml order-service/pom.xml
 COPY inventory-service/pom.xml inventory-service/pom.xml
@@ -15,7 +16,7 @@ COPY shipment-service/src shipment-service/src
 
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -ntp -pl shipment-service -am clean package \
-    -DskipTests
+    -DskipTests -Dquality.config.directory=${PWD}/config
 
 RUN set -eux; \
     mkdir -p /output; \

@@ -36,3 +36,4 @@ include:
   - local: '/.gitlab/ci/containers.yml'
 
   - local: '/.gitlab/ci/security.yml'
+  - local: '/.gitlab/ci/quality.yml'

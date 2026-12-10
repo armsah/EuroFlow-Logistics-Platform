@@ -38,3 +38,5 @@ backend:test:
       - backend/order-service/target/*.jar
       - backend/inventory-service/target/*.jar
       - backend/shipment-service/target/*.jar
+      - backend/**/target/classes/
+      - backend/**/target/test-classes/

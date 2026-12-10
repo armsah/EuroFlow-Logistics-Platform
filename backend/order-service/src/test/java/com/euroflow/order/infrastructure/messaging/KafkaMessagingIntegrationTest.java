@@ -1,6 +1,10 @@
 package com.euroflow.order.infrastructure.messaging;
 
-import com.euroflow.events.*;
+import com.euroflow.events.EventCodec;
+import com.euroflow.events.EventEnvelope;
+import com.euroflow.events.EventTopics;
+import com.euroflow.events.EventType;
+import com.euroflow.events.OrderCreatedPayload;
 
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AdminClientConfig;
@@ -30,7 +34,9 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
 
 @Testcontainers
 class KafkaMessagingIntegrationTest {

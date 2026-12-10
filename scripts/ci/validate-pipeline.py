@@ -18,6 +18,7 @@ expected_includes = {
     "/.gitlab/ci/infrastructure.yml",
     "/.gitlab/ci/containers.yml",
     "/.gitlab/ci/security.yml",
+    "/.gitlab/ci/quality.yml",
 }
 
 includes = {item["local"] for item in pipeline["include"]}
@@ -52,6 +53,7 @@ expected_jobs = {
     "dependency-check:scan",
     "trivy:configuration",
     "trivy:image",
+    "sonarqube:quality",
 }
 
 actual_jobs = {name for name in jobs if not name.startswith(".")}
@@ -145,6 +147,7 @@ security_jobs = {
     "dependency-check:scan",
     "trivy:configuration",
     "trivy:image",
+    "sonarqube:quality",
 }
 
 assert security_jobs.issubset(actual_jobs)
