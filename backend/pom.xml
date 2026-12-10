@@ -55,6 +55,7 @@
     </build>
 
     <modules>
+        <module>event-contracts</module>
         <module>order-service</module>
         <module>inventory-service</module>
         <module>shipment-service</module>
