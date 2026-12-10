@@ -56,3 +56,24 @@ Desktop.ini
 *.tmp
 *.swp
 *.bak
+# Terraform generated files and sensitive local configuration
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.example.tfvars
+*.tfplan
+*.tfplan.*
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+backend.hcl
+*.auto.tfvars
+*.auto.tfvars.json
+!**/.terraform.lock.hcl
