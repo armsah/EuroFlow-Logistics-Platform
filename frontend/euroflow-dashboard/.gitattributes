@@ -1,0 +1,4 @@
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+docker/*.sh text eol=lf
+nginx/*.conf text eol=lf
