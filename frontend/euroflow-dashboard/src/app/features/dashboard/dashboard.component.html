@@ -1,21 +1,54 @@
 <section class="page-header">
   <span class="eyebrow">LOGISTICS OPERATIONS</span>
-
   <h1>Operations Dashboard</h1>
-
   <p>
     Centralized visibility across orders, inventory and shipments.
   </p>
+
+  <button
+    type="button"
+    class="refresh-button"
+    [disabled]="orders().loading || inventory().loading || shipments().loading || renewing()"
+    (click)="refresh()">
+    Refresh dashboard
+  </button>
 </section>
+
+@if (renewalError(); as error) {
+  <p class="metric-error" role="alert">{{ error }}</p>
+}
 
 <section class="module-grid" aria-label="Logistics modules">
   @for (module of modules; track module.route) {
+    @let metric = metricFor(module.label);
+
     <article class="module-card">
       <span class="module-label">{{ module.label }}</span>
-
       <h2>{{ module.title }}</h2>
-
       <p>{{ module.description }}</p>
+
+      <div class="operational-metric" aria-live="polite">
+        @if (metric.loading) {
+          <span>Loading operational data...</span>
+        } @else if (metric.error) {
+          <span class="metric-error">{{ metric.error }}</span>
+
+          @if (metric.authenticationRequired) {
+            <button
+              type="button"
+              class="refresh-button"
+              [disabled]="renewing()"
+              (click)="renew(module.permission)">
+              Renew access
+            </button>
+          }
+        } @else if (metric.count !== null) {
+          <strong class="metric-value">{{ metric.count }}</strong>
+          <span class="metric-label">Loaded records</span>
+        } @else {
+          <span>Data not loaded</span>
+        }
+      </div>
 
       <a [routerLink]="module.route">
         Open module <span aria-hidden="true">&rarr;</span>
@@ -64,11 +97,16 @@
   <h2>Platform Integration</h2>
 
   <div class="integration-status">
-    <span class="status-badge">Foundation configured</span>
+    <span class="status-badge">Authenticated API integration</span>
 
     <p>
-      Authentication and live operational data integration
-      will be enabled in subsequent implementation stages.
+      Operational metrics are retrieved independently from the
+      order, inventory and shipment services.
+    </p>
+
+    <p>
+      Metrics reflect the latest request for each module. Unavailable data is reported separately.
+      Refresh the dashboard to retrieve updated records.
     </p>
   </div>
 </section>

@@ -9,10 +9,11 @@ import {
 } from 'vitest';
 
 import { AuthService } from './auth.service';
+import { MSAL_CLIENT } from './msal-client.token';
 import { AUTH_CONFIGURATION } from './auth.config';
 import { Permissions } from './auth.permissions';
 
-const msal = vi.hoisted(() => ({
+const msal = {
   initialize: vi.fn(),
   handleRedirectPromise: vi.fn(),
   getAllAccounts: vi.fn(),
@@ -22,24 +23,7 @@ const msal = vi.hoisted(() => ({
   logoutRedirect: vi.fn(),
   acquireTokenSilent: vi.fn(),
   acquireTokenRedirect: vi.fn()
-}));
-
-vi.mock('@azure/msal-browser', () => ({
-  BrowserCacheLocation: {
-    SessionStorage: 'sessionStorage'
-  },
-  PublicClientApplication: class {
-    initialize = msal.initialize;
-    handleRedirectPromise = msal.handleRedirectPromise;
-    getAllAccounts = msal.getAllAccounts;
-    getActiveAccount = msal.getActiveAccount;
-    setActiveAccount = msal.setActiveAccount;
-    loginRedirect = msal.loginRedirect;
-    logoutRedirect = msal.logoutRedirect;
-    acquireTokenSilent = msal.acquireTokenSilent;
-    acquireTokenRedirect = msal.acquireTokenRedirect;
-  }
-}));
+};
 
 describe('MSAL authentication service', () => {
   const configuration = {
@@ -72,6 +56,10 @@ describe('MSAL authentication service', () => {
 
     TestBed.configureTestingModule({
       providers: [
+        {
+          provide: MSAL_CLIENT,
+          useValue: msal
+        },
         {
           provide: AUTH_CONFIGURATION,
           useValue: configuration

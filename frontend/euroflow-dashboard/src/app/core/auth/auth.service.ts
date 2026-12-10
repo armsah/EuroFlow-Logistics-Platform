@@ -5,11 +5,8 @@ import {
   signal
 } from '@angular/core';
 
-import {
-  AccountInfo,
-  BrowserCacheLocation,
-  PublicClientApplication
-} from '@azure/msal-browser';
+import { AccountInfo } from '@azure/msal-browser';
+import { MSAL_CLIENT } from './msal-client.token';
 
 import { AUTH_CONFIGURATION } from './auth.config';
 import { Permission, qualifyPermission } from './auth.permissions';
@@ -18,18 +15,7 @@ import { Permission, qualifyPermission } from './auth.permissions';
 export class AuthService {
   private readonly config = inject(AUTH_CONFIGURATION);
 
-  private readonly client = new PublicClientApplication({
-    auth: {
-      clientId: this.config.clientId,
-      authority:
-        `https://login.microsoftonline.com/${this.config.tenantId}`,
-      redirectUri: window.location.origin,
-      postLogoutRedirectUri: window.location.origin
-    },
-    cache: {
-      cacheLocation: BrowserCacheLocation.SessionStorage
-    }
-  });
+  private readonly client = inject(MSAL_CLIENT);
 
   private readonly accountState = signal<AccountInfo | null>(null);
 

@@ -1,30 +1,243 @@
 <section class="page-header">
-  <span class="eyebrow">LOGISTICS OPERATIONS</span>
-
   <h1>Shipment Management</h1>
-
-  <p>Monitor shipment lifecycle and delivery operations.</p>
+  <p>Track shipments and manage logistics delivery operations.</p>
 </section>
 
-<section class="panel">
-  <h2>Module Capabilities</h2>
+<section class="metrics-grid" aria-label="Shipment metrics">
+  <article class="metric-card">
+    <span>Total loaded shipments</span>
+    <strong>{{ total() }}</strong>
+  </article>
 
-  <ul class="capability-list">
-    <li>Shipment tracking</li>
-    <li>Dispatch and delivery management</li>
-    <li>Shipment lifecycle transitions</li>
-  </ul>
+  <article class="metric-card">
+    <span>In transit</span>
+    <strong>{{ inTransit() }}</strong>
+  </article>
+
+  <article class="metric-card">
+    <span>Delivered</span>
+    <strong>{{ delivered() }}</strong>
+  </article>
+
+  <article class="metric-card">
+    <span>Failed or cancelled</span>
+    <strong>{{ exceptions() }}</strong>
+  </article>
 </section>
 
-<section class="panel">
-  <h2>Operational Data</h2>
+@if (error()) {
+  <div class="message error" role="alert">
+    <p>{{ error() }}</p>
 
-  <div class="empty-state">
-    <strong>API integration pending</strong>
-
-    <p>
-      Live operational data will become available
-      after authenticated backend integration.
-    </p>
+    @if (authenticationRequired()) {
+      <button
+        type="button"
+        class="secondary-button"
+        [disabled]="busy()"
+        (click)="recoverAuthentication()"
+      >
+        {{ recovering() ? 'Renewing access...' : 'Renew access' }}
+      </button>
+    }
   </div>
+}
+
+@if (success()) {
+  <div class="message success" role="status">{{ success() }}</div>
+}
+
+<section class="panel">
+  <h2>Track Shipment</h2>
+
+  <form [formGroup]="trackingForm" (ngSubmit)="trackShipment()">
+    <div class="form-grid">
+      <label>
+        Tracking method
+        <select formControlName="mode">
+          <option value="tracking">Tracking number</option>
+          <option value="order">Order ID</option>
+        </select>
+      </label>
+
+      <label>
+        Tracking identifier
+        <input
+          formControlName="value"
+          placeholder="Tracking number or order UUID"
+          maxlength="100"
+        />
+      </label>
+    </div>
+
+    @if (
+      trackingForm.controls.value.touched &&
+      trackingForm.controls.value.invalid
+    ) {
+      <p class="validation-error">
+        A valid tracking identifier is required.
+      </p>
+    }
+
+    <button
+      type="submit"
+      class="primary-button"
+      [disabled]="busy()"
+    >
+      {{ tracking() ? 'Tracking...' : 'Track shipment' }}
+    </button>
+  </form>
+</section>
+
+@if (selectedShipment(); as shipment) {
+  <section class="panel">
+    <div class="section-header">
+      <h2>Shipment Details</h2>
+      <app-shipment-status [status]="shipment.status" />
+    </div>
+
+    <dl class="details-grid">
+      <div>
+        <dt>Tracking number</dt>
+        <dd>{{ shipment.trackingNumber }}</dd>
+      </div>
+
+      <div>
+        <dt>Shipment ID</dt>
+        <dd>{{ shipment.id }}</dd>
+      </div>
+
+      <div>
+        <dt>Order ID</dt>
+        <dd>{{ shipment.orderId }}</dd>
+      </div>
+
+      <div>
+        <dt>Created</dt>
+        <dd>{{ shipment.createdAt | date:'medium' }}</dd>
+      </div>
+
+      <div>
+        <dt>Version</dt>
+        <dd>{{ shipment.version }}</dd>
+      </div>
+    </dl>
+
+    <h3>Shipment Lifecycle</h3>
+
+    <app-shipment-lifecycle [status]="shipment.status" />
+
+    <h3>Available Actions</h3>
+
+    <div class="actions">
+      @for (action of availableActions(); track action) {
+        <button
+          type="button"
+          class="primary-button"
+          [class.danger-button]="action === 'CANCEL'"
+          [disabled]="busy()"
+          (click)="executeAction(action)"
+        >
+          {{ actionLabels[action] }}
+        </button>
+      } @empty {
+        <p>No further lifecycle actions are available.</p>
+      }
+    </div>
+
+    @if (executing()) {
+      <p role="status">Updating shipment...</p>
+    }
+  </section>
+}
+
+<section class="panel">
+  <div class="section-header">
+    <h2>Operational Shipments</h2>
+
+    <button
+      type="button"
+      class="secondary-button"
+      [disabled]="busy()"
+      (click)="loadShipments()"
+    >
+      {{ loading() ? 'Loading...' : 'Refresh shipments' }}
+    </button>
+  </div>
+
+  <div class="form-grid">
+    <label>
+      Search shipments
+      <input
+        #searchInput
+        type="search"
+        placeholder="Tracking number, order ID or shipment ID"
+        (input)="updateSearch(searchInput.value)"
+      />
+    </label>
+
+    <label>
+      Shipment status
+      <select
+        #statusInput
+        (change)="updateStatusFilter(statusInput.value)"
+      >
+        <option value="ALL">All statuses</option>
+
+        @for (status of statuses; track status) {
+          <option [value]="status">{{ statusLabels[status] }}</option>
+        }
+      </select>
+    </label>
+  </div>
+
+  @if (loading()) {
+    <p role="status">Loading shipments...</p>
+  } @else {
+    <div class="table-container">
+      <table>
+        <caption>Tenant-scoped shipment records</caption>
+
+        <thead>
+          <tr>
+            <th scope="col">Tracking number</th>
+            <th scope="col">Order ID</th>
+            <th scope="col">Status</th>
+            <th scope="col">Created</th>
+            <th scope="col">Version</th>
+            <th scope="col">Actions</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (shipment of filteredShipments(); track shipment.id) {
+            <tr>
+              <td>{{ shipment.trackingNumber }}</td>
+              <td>{{ shipment.orderId }}</td>
+              <td>
+                <app-shipment-status [status]="shipment.status" />
+              </td>
+              <td>{{ shipment.createdAt | date:'medium' }}</td>
+              <td>{{ shipment.version }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="secondary-button"
+                  [disabled]="busy()"
+                  (click)="selectShipment(shipment)"
+                >
+                  View details
+                </button>
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="empty-state">
+                No matching shipments found.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 </section>
