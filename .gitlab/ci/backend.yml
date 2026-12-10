@@ -1,0 +1,40 @@
+.backend-base:
+  image: maven:3.9-eclipse-temurin-21
+  cache:
+    key:
+      files:
+        - backend/pom.xml
+      prefix: maven-java21
+    paths:
+      - .m2/repository/
+    policy: pull-push
+  before_script:
+    - java -version
+    - mvn -version
+
+backend:test:
+  extends: .backend-base
+  stage: test
+  services:
+    - name: docker:28-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    TESTCONTAINERS_HOST_OVERRIDE: "docker"
+  script:
+    - mvn -B -ntp -f backend/pom.xml clean verify
+  artifacts:
+    when: always
+    expire_in: 7 days
+    reports:
+      junit:
+        - backend/**/target/surefire-reports/TEST-*.xml
+        - backend/**/target/failsafe-reports/TEST-*.xml
+    paths:
+      - backend/**/target/surefire-reports/
+      - backend/**/target/failsafe-reports/
+      - backend/**/target/site/jacoco/
+      - backend/order-service/target/*.jar
+      - backend/inventory-service/target/*.jar
+      - backend/shipment-service/target/*.jar

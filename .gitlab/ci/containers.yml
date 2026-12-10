@@ -1,0 +1,69 @@
+.docker-base:
+  image: docker:28-cli
+  services:
+    - name: docker:28-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_BUILDKIT: "1"
+  before_script:
+    - docker version
+    - docker info
+
+.application-matrix:
+  parallel:
+    matrix:
+      - COMPONENT: order-service
+        BUILD_CONTEXT: backend
+        DOCKERFILE: backend/order-service/Dockerfile
+      - COMPONENT: inventory-service
+        BUILD_CONTEXT: backend
+        DOCKERFILE: backend/inventory-service/Dockerfile
+      - COMPONENT: shipment-service
+        BUILD_CONTEXT: backend
+        DOCKERFILE: backend/shipment-service/Dockerfile
+      - COMPONENT: dashboard
+        BUILD_CONTEXT: frontend/euroflow-dashboard
+        DOCKERFILE: frontend/euroflow-dashboard/Dockerfile
+
+containers:build:
+  extends:
+    - .docker-base
+    - .application-matrix
+  stage: build
+  script:
+    - docker build --pull --file "$DOCKERFILE" --tag "euroflow/$COMPONENT:$CI_COMMIT_SHA" "$BUILD_CONTEXT"
+    - docker image inspect "euroflow/$COMPONENT:$CI_COMMIT_SHA"
+    - mkdir -p ci-artifacts/images
+    - docker image save "euroflow/$COMPONENT:$CI_COMMIT_SHA" | gzip > "ci-artifacts/images/$COMPONENT.tar.gz"
+  artifacts:
+    name: "$COMPONENT-$CI_COMMIT_SHORT_SHA"
+    expire_in: 1 day
+    paths:
+      - ci-artifacts/images/
+
+containers:publish:
+  extends:
+    - .docker-base
+    - .application-matrix
+  stage: publish
+  interruptible: false
+  dependencies:
+    - containers:build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'
+  script:
+    - test -n "$CI_REGISTRY_IMAGE"
+    - echo "$CI_REGISTRY_PASSWORD" | docker login "$CI_REGISTRY" --username "$CI_REGISTRY_USER" --password-stdin
+    - gzip -dc "ci-artifacts/images/$COMPONENT.tar.gz" | docker image load
+    - docker tag "euroflow/$COMPONENT:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_SHA"
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        docker tag "euroflow/$COMPONENT:$CI_COMMIT_SHA" "$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_TAG"
+        docker push "$CI_REGISTRY_IMAGE/$COMPONENT:$CI_COMMIT_TAG"
+      fi
+  after_script:
+    - docker logout "$CI_REGISTRY"

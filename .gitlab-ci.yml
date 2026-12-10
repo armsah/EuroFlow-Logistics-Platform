@@ -1,0 +1,34 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH'
+
+stages:
+  - validate
+  - test
+  - build
+  - publish
+
+default:
+  interruptible: true
+  retry:
+    max: 1
+    when:
+      - runner_system_failure
+      - stuck_or_timeout_failure
+
+variables:
+  MAVEN_OPTS: "-Dmaven.repo.local=$CI_PROJECT_DIR/.m2/repository"
+  npm_config_cache: "$CI_PROJECT_DIR/.npm"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  GIT_DEPTH: "20"
+
+include:
+  - local: '/.gitlab/ci/backend.yml'
+  - local: '/.gitlab/ci/frontend.yml'
+  - local: '/.gitlab/ci/infrastructure.yml'
+  - local: '/.gitlab/ci/containers.yml'
