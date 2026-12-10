@@ -1,0 +1,30 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: euroflow
+
+resources:
+  - namespace.yml
+  - configmap.yml
+  - service-account.yml
+  - resource-quota.yml
+  - limit-range.yml
+  - order-service-deployment.yml
+  - order-service-service.yml
+  - inventory-service-deployment.yml
+  - inventory-service-service.yml
+  - shipment-service-deployment.yml
+  - shipment-service-service.yml
+  - dashboard-deployment.yml
+  - dashboard-service.yml
+
+configMapGenerator:
+  - name: euroflow-dashboard-nginx
+    files:
+      - default.conf=dashboard-nginx.conf
+
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: euroflow
+      app.kubernetes.io/managed-by: kustomize
+    includeSelectors: false

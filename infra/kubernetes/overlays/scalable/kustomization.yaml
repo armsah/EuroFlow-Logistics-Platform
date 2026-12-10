@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: euroflow
+
+resources:
+  - ../../base
+  - order-service-hpa.yml
+  - order-service-pdb.yml
+  - inventory-service-hpa.yml
+  - inventory-service-pdb.yml
+  - shipment-service-hpa.yml
+  - shipment-service-pdb.yml
+  - dashboard-hpa.yml
+  - dashboard-pdb.yml
+
+replicas:
+  - name: order-service
+    count: 2
+  - name: inventory-service
+    count: 2
+  - name: shipment-service
+    count: 2
+  - name: dashboard
+    count: 2
