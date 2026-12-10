@@ -23,7 +23,7 @@ RUN set -eux; \
 
 FROM alpine:3.22 AS telemetry-agent
 
-ARG OTEL_JAVA_AGENT_VERSION=2.21.0
+ARG OTEL_JAVA_AGENT_VERSION=2.26.1
 
 RUN apk add --no-cache curl ca-certificates \
     && mkdir -p /otel \
@@ -34,6 +34,11 @@ RUN apk add --no-cache curl ca-certificates \
     && test -s /otel/opentelemetry-javaagent.jar
 
 FROM eclipse-temurin:21-jre-jammy AS runtime
+
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 LABEL org.opencontainers.image.title="EuroFlow shipment-service"
 LABEL org.opencontainers.image.description="EuroFlow Logistics Platform microservice"

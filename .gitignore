@@ -77,3 +77,14 @@ backend.hcl
 *.auto.tfvars
 *.auto.tfvars.json
 !**/.terraform.lock.hcl
+
+# DevSecOps generated reports and dependency databases
+/security-reports/
+/.trivy-cache/
+/.dependency-check-data/
+/.m2/
+/.npm/
+/ci-artifacts/
+dependency-check-report.*
+gitleaks-report.json
+trivy-report.json

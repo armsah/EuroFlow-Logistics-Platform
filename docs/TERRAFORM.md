@@ -225,3 +225,19 @@ live connectivity, runtime security and workload performance
 require additional verification.
 
 No Azure or AWS deployment is claimed by this commit.
+
+## AWS EKS security hardening
+
+The EKS control plane uses a private API endpoint.
+Public Kubernetes API access is disabled.
+
+Kubernetes secrets are encrypted using a customer-managed
+AWS KMS key with automatic key rotation enabled.
+
+Cluster administration requires connectivity to the VPC
+through an authorized private network or management host.
+
+The KMS key introduces additional AWS costs if provisioned.
+
+The AWS infrastructure remains validated locally.
+No AWS resources have been provisioned.

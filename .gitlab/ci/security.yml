@@ -1,0 +1,103 @@
+gitleaks:scan:
+  stage: security
+  image:
+    name: zricethezav/gitleaks:v8.24.3
+    entrypoint: [""]
+  script:
+    - mkdir -p security-reports/gitleaks
+    - gitleaks dir . --config .gitleaks.toml --redact=100 --report-format json --report-path security-reports/gitleaks/report.json --exit-code 1
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - security-reports/gitleaks/
+
+npm:audit:
+  stage: security
+  extends: .frontend-base
+  script:
+    - mkdir -p "$CI_PROJECT_DIR/security-reports/npm"
+    - npm audit --audit-level=high --json > "$CI_PROJECT_DIR/security-reports/npm/audit.json"
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - security-reports/npm/
+
+dependency-check:scan:
+  stage: security
+  extends: .backend-base
+  timeout: 60m
+  cache:
+    key: dependency-check-java21
+    paths:
+      - .m2/repository/
+      - .dependency-check-data/
+    policy: pull-push
+  script:
+    - mkdir -p security-reports/dependency-check
+    - |
+      if [ -z "${NVD_API_KEY:-}" ]; then
+        echo "NVD_API_KEY must be configured as a masked CI/CD variable."
+        exit 1
+      fi
+    - |
+      mvn -B -ntp -f backend/pom.xml \
+        -DskipTests \
+        package \
+        org.owasp:dependency-check-maven:12.1.8:aggregate \
+        -DfailBuildOnCVSS=7 \
+        -DfailOnError=true \
+        -Dformat=ALL \
+        -DnvdApiKeyEnvironmentVariable=NVD_API_KEY \
+        -DdataDirectory="$CI_PROJECT_DIR/.dependency-check-data" \
+        -DoutputDirectory="$CI_PROJECT_DIR/security-reports/dependency-check" \
+        -DsuppressionFile="$CI_PROJECT_DIR/security/dependency-check-suppressions.xml" \
+        -DretireJsAnalyzerEnabled=false \
+        -DnodeAuditAnalyzerEnabled=false \
+        -DnodeAnalyzerEnabled=false \
+        -DassemblyAnalyzerEnabled=false
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - security-reports/dependency-check/
+
+trivy:configuration:
+  stage: security
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  script:
+    - mkdir -p security-reports/trivy
+    - trivy config --helm-kube-version 1.34.0 --severity HIGH,CRITICAL --exit-code 1 --format json --output security-reports/trivy/terraform.json infra/terraform
+    - trivy config --helm-kube-version 1.34.0 --severity HIGH,CRITICAL --exit-code 1 --format json --output security-reports/trivy/kubernetes.json infra/kubernetes
+    - trivy config --helm-kube-version 1.34.0 --severity HIGH,CRITICAL --exit-code 1 --format json --output security-reports/trivy/helm.json infra/helm
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - security-reports/trivy/
+
+trivy:image:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  extends: .application-matrix
+  cache:
+    key: trivy-vulnerability-database
+    paths:
+      - .trivy-cache/
+    policy: pull-push
+  variables:
+    TRIVY_CACHE_DIR: "$CI_PROJECT_DIR/.trivy-cache"
+  script:
+    - mkdir -p security-reports/images
+    - gzip -dc "ci-artifacts/images/$COMPONENT.tar.gz" > "/tmp/$COMPONENT.tar"
+    - trivy image --config .trivy.yaml --input "/tmp/$COMPONENT.tar" --format json --output "security-reports/images/$COMPONENT.json"
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - security-reports/images/

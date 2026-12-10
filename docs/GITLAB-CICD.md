@@ -13,6 +13,7 @@ container registry publishing.
     .gitlab/ci/frontend.yml
     .gitlab/ci/infrastructure.yml
     .gitlab/ci/containers.yml
+    .gitlab/ci/security.yml
 
 ## Pipeline stages
 
@@ -25,6 +26,13 @@ container registry publishing.
 
 Terraform initialization disables backend configuration.
 No cloud resources are created.
+
+### Security
+
+- Gitleaks source secret detection.
+- npm dependency vulnerability auditing.
+- OWASP Dependency-Check Java vulnerability analysis.
+- Trivy infrastructure misconfiguration scanning.
 
 ### Test
 
@@ -45,6 +53,12 @@ No cloud resources are created.
 - Dashboard container image.
 
 The four container builds use parallel matrix jobs.
+
+### Scan
+
+- Parallel Trivy scanning of all four application images.
+- HIGH and CRITICAL vulnerability enforcement.
+- Security report retention.
 
 ### Publish
 
@@ -179,7 +193,9 @@ or build artifacts.
 
 Container vulnerability scanning, dependency vulnerability
 scanning, secret scanning and enforced security quality gates
-are introduced in subsequent DevSecOps commits.
+are integrated into the pipeline.
+
+See DEVSECOPS.md for scanner configuration and requirements.
 
 ## Verification status
 

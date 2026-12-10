@@ -8,8 +8,10 @@ workflow:
 
 stages:
   - validate
+  - security
   - test
   - build
+  - scan
   - publish
 
 default:
@@ -32,3 +34,5 @@ include:
   - local: '/.gitlab/ci/frontend.yml'
   - local: '/.gitlab/ci/infrastructure.yml'
   - local: '/.gitlab/ci/containers.yml'
+
+  - local: '/.gitlab/ci/security.yml'

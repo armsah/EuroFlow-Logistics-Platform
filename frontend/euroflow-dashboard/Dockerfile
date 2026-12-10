@@ -15,13 +15,16 @@ RUN npm run build:production
 
 RUN test -f dist/euroflow-dashboard/browser/index.html
 
-FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:mainline-alpine AS runtime
 
 LABEL org.opencontainers.image.title="EuroFlow Operations Dashboard"
 LABEL org.opencontainers.image.description="Angular logistics operations dashboard"
 LABEL org.opencontainers.image.vendor="EuroFlow"
 
 USER root
+
+
+RUN apk upgrade --no-cache
 
 RUN rm -rf /usr/share/nginx/html/* \
     && rm -f /etc/nginx/conf.d/default.conf

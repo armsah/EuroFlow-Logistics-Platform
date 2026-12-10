@@ -49,8 +49,6 @@ containers:publish:
     - .application-matrix
   stage: publish
   interruptible: false
-  dependencies:
-    - containers:build
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
     - if: '$CI_COMMIT_TAG =~ /^v[0-9]+\.[0-9]+\.[0-9]+$/'

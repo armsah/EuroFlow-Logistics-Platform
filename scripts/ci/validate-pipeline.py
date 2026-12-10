@@ -7,7 +7,7 @@ root = Path.cwd()
 pipeline_path = root / ".gitlab-ci.yml"
 pipeline = yaml.safe_load(pipeline_path.read_text(encoding="utf-8"))
 
-expected_stages = ["validate", "test", "build", "publish"]
+expected_stages = ["validate", "security", "test", "build", "scan", "publish"]
 
 assert pipeline["stages"] == expected_stages, "Unexpected pipeline stages"
 assert pipeline.get("workflow", {}).get("rules"), "Workflow rules missing"
@@ -17,6 +17,7 @@ expected_includes = {
     "/.gitlab/ci/frontend.yml",
     "/.gitlab/ci/infrastructure.yml",
     "/.gitlab/ci/containers.yml",
+    "/.gitlab/ci/security.yml",
 }
 
 includes = {item["local"] for item in pipeline["include"]}
@@ -46,6 +47,11 @@ expected_jobs = {
     "kubernetes:validate",
     "containers:build",
     "containers:publish",
+    "gitleaks:scan",
+    "npm:audit",
+    "dependency-check:scan",
+    "trivy:configuration",
+    "trivy:image",
 }
 
 actual_jobs = {name for name in jobs if not name.startswith(".")}
@@ -128,11 +134,42 @@ expanded_jobs = 0
 for name in actual_jobs:
     if name == "terraform:validate":
         expanded_jobs += len(clouds)
-    elif name.startswith("containers:"):
+    elif name.startswith("containers:") or name == "trivy:image":
         expanded_jobs += len(matrix)
     else:
         expanded_jobs += 1
 
+security_jobs = {
+    "gitleaks:scan",
+    "npm:audit",
+    "dependency-check:scan",
+    "trivy:configuration",
+    "trivy:image",
+}
+
+assert security_jobs.issubset(actual_jobs)
+
+for name in security_jobs:
+    config = jobs[name]
+
+    assert config.get("allow_failure", False) is False
+    assert config["stage"] in {"security", "scan"}
+    assert config.get("artifacts", {}).get("when") == "always"
+
+assert expected_stages.index("scan") < expected_stages.index("publish")
+assert expected_stages.index("security") < expected_stages.index("build")
+
+for path in [
+    ".trivy.yaml",
+    ".trivyignore",
+    ".gitleaks.toml",
+    "security/dependency-check.properties",
+    "security/dependency-check-suppressions.xml",
+]:
+    assert (root / path).is_file(), f"Missing security policy: {path}"
+
+print(f"SECURITY JOB DEFINITIONS: {len(security_jobs)}")
+print("SECURITY GATE ORDER VERIFIED")
 print(f"PIPELINE STAGES: {len(expected_stages)}")
 print(f"JOB DEFINITIONS: {len(actual_jobs)}")
 print(f"EXPANDED JOBS ON DEFAULT BRANCH: {expanded_jobs}")

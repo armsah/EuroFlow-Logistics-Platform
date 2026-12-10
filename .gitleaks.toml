@@ -1,0 +1,25 @@
+title = "EuroFlow Secret Detection Policy"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "euroflow-private-key"
+description = "Private cryptographic key"
+regex = '''-----BEGIN (RSA |EC |OPENSSH |DSA |ENCRYPTED )?PRIVATE KEY-----'''
+tags = ["private-key", "critical"]
+
+[[rules]]
+id = "euroflow-embedded-database-password"
+description = "Potential hardcoded database password"
+regex = '''(?i)(?:POSTGRES_PASSWORD|DATABASE_PASSWORD|DB_PASSWORD)\s*[:=]\s*["']?([a-zA-Z0-9!@#$%^&*_.-]{12,})'''
+secretGroup = 1
+tags = ["database", "credentials"]
+
+[rules.allowlist]
+description = "Documented example placeholders"
+regexTarget = "secret"
+regexes = [
+  '''^replace_with_local_password$''',
+  '''^replace_with_database_password$'''
+]
