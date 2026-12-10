@@ -8,7 +8,6 @@ datasources:
     url: http://prometheus:9090
     isDefault: true
     editable: false
-
     jsonData:
       timeInterval: 15s
       httpMethod: POST
@@ -18,5 +17,32 @@ datasources:
     type: tempo
     access: proxy
     url: http://tempo:3200
-    isDefault: false
     editable: false
+    jsonData:
+      tracesToLogsV2:
+        datasourceUid: euroflow-loki
+        spanStartTimeShift: "-5m"
+        spanEndTimeShift: "5m"
+        tags:
+          - key: service.name
+            value: service_name
+        filterByTraceID: false
+        filterBySpanID: false
+        customQuery: true
+        query: '{$${__tags}} | trace_id = "$${__trace.traceId}"'
+
+  - name: Loki
+    uid: euroflow-loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
+      derivedFields:
+        - name: TraceID
+          matcherType: label
+          matcherRegex: trace_id
+          datasourceUid: euroflow-tempo
+          url: "$${__value.raw}"
+          urlDisplayLabel: View distributed trace

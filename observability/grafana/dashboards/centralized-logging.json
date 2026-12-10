@@ -1,0 +1,181 @@
+{
+    "schemaVersion":  39,
+    "time":  {
+                 "to":  "now",
+                 "from":  "now-30m"
+             },
+    "version":  1,
+    "panels":  [
+                   {
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "id":  1,
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "h":  9,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "loki",
+                                          "uid":  "euroflow-loki"
+                                      },
+                       "title":  "Application Log Volume",
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{service_name}}",
+                                           "expr":  "sum by (service_name) (count_over_time({service_name=~\"euroflow-.*-service\"}[1m]))",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "loki",
+                                                              "uid":  "euroflow-loki"
+                                                          },
+                                           "queryType":  "range",
+                                           "editorMode":  "code"
+                                       }
+                                   ],
+                       "type":  "timeseries",
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "id":  2,
+                       "gridPos":  {
+                                       "y":  0,
+                                       "w":  12,
+                                       "h":  9,
+                                       "x":  12
+                                   },
+                       "datasource":  {
+                                          "type":  "loki",
+                                          "uid":  "euroflow-loki"
+                                      },
+                       "title":  "Error Logs",
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{service_name}}",
+                                           "expr":  "sum by (service_name) (count_over_time({service_name=~\"euroflow-.*-service\"} | severity_text=~\"ERROR|FATAL\" [5m]))",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "loki",
+                                                              "uid":  "euroflow-loki"
+                                                          },
+                                           "queryType":  "range",
+                                           "editorMode":  "code"
+                                       }
+                                   ],
+                       "type":  "timeseries",
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "id":  3,
+                       "gridPos":  {
+                                       "y":  9,
+                                       "w":  12,
+                                       "h":  9,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "loki",
+                                          "uid":  "euroflow-loki"
+                                      },
+                       "title":  "Warning Logs",
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{service_name}}",
+                                           "expr":  "sum by (service_name) (count_over_time({service_name=~\"euroflow-.*-service\"} | severity_text=\"WARN\" [5m]))",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "loki",
+                                                              "uid":  "euroflow-loki"
+                                                          },
+                                           "queryType":  "range",
+                                           "editorMode":  "code"
+                                       }
+                                   ],
+                       "type":  "timeseries",
+                       "options":  {
+
+                                   }
+                   },
+                   {
+                       "fieldConfig":  {
+                                           "defaults":  {
+
+                                                        },
+                                           "overrides":  [
+
+                                                         ]
+                                       },
+                       "id":  4,
+                       "gridPos":  {
+                                       "y":  18,
+                                       "w":  24,
+                                       "h":  14,
+                                       "x":  0
+                                   },
+                       "datasource":  {
+                                          "type":  "loki",
+                                          "uid":  "euroflow-loki"
+                                      },
+                       "title":  "Centralized Application Logs",
+                       "targets":  [
+                                       {
+                                           "legendFormat":  "{{service_name}}",
+                                           "expr":  "{service_name=~\"euroflow-.*-service\"}",
+                                           "refId":  "A",
+                                           "datasource":  {
+                                                              "type":  "loki",
+                                                              "uid":  "euroflow-loki"
+                                                          },
+                                           "queryType":  "range",
+                                           "editorMode":  "code"
+                                       }
+                                   ],
+                       "type":  "logs",
+                       "options":  {
+                                       "showLabels":  true,
+                                       "enableLogDetails":  true,
+                                       "showTime":  true,
+                                       "dedupStrategy":  "none",
+                                       "sortOrder":  "Descending",
+                                       "wrapLogMessage":  true
+                                   }
+                   }
+               ],
+    "tags":  [
+                 "euroflow",
+                 "loki",
+                 "logging"
+             ],
+    "editable":  false,
+    "timezone":  "browser",
+    "refresh":  "15s",
+    "title":  "EuroFlow - Centralized Logging",
+    "uid":  "euroflow-logging"
+}

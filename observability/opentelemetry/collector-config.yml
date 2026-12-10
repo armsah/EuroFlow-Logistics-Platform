@@ -7,6 +7,22 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  transform/log_security:
+    error_mode: ignore
+    log_statements:
+      - context: log
+        statements:
+          - delete_key(attributes, "authorization")
+          - delete_key(attributes, "Authorization")
+          - delete_key(attributes, "password")
+          - delete_key(attributes, "access_token")
+          - delete_key(attributes, "refresh_token")
+          - delete_key(attributes, "client_secret")
+          - delete_key(attributes, "cookie")
+          - delete_key(attributes, "http.request.header.authorization")
+          - delete_key(attributes, "http.request.header.cookie")
+          - delete_key(attributes, "http.response.header.set-cookie")
+          - replace_pattern(body, "(?i)Bearer [A-Za-z0-9._~+/-]+=*", "Bearer [REDACTED]") where IsString(body)
   memory_limiter:
     check_interval: 1s
     limit_mib: 192
@@ -18,6 +34,18 @@ processors:
     send_batch_max_size: 1024
 
 exporters:
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    timeout: 10s
+    sending_queue:
+      enabled: true
+      num_consumers: 2
+      queue_size: 1000
+    retry_on_failure:
+      enabled: true
+      initial_interval: 1s
+      max_interval: 10s
+      max_elapsed_time: 60s
   otlp/tempo:
     endpoint: tempo:4317
 
@@ -48,6 +76,10 @@ service:
       level: info
 
   pipelines:
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, transform/log_security, batch]
+      exporters: [otlphttp/loki]
     traces:
       receivers:
         - otlp

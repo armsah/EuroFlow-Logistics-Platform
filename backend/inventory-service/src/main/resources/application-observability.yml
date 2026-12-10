@@ -29,3 +29,23 @@ management:
 
       maximum-expected-value:
         http.server.requests: 10s
+
+logging:
+  structured:
+    format:
+      console: logstash
+    json:
+      exclude:
+        - authorization
+        - access_token
+        - refresh_token
+        - password
+        - client_secret
+        - cookie
+        - set-cookie
+  level:
+    root: INFO
+    org.springframework.security: INFO
+    org.hibernate.SQL: WARN
+    org.hibernate.orm.jdbc.bind: OFF
+    org.apache.kafka: WARN

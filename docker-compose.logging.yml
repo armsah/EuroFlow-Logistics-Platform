@@ -1,0 +1,56 @@
+x-logging-environment: &logging-environment
+  OTEL_LOGS_EXPORTER: otlp
+  OTEL_INSTRUMENTATION_LOGBACK_APPENDER_ENABLED: "true"
+  OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED: "true"
+  OTEL_INSTRUMENTATION_LOGBACK_APPENDER_EXPERIMENTAL_CAPTURE_MDC_ATTRIBUTES: trace_id,span_id,trace_flags
+  OTEL_BLRP_SCHEDULE_DELAY: "2000"
+  OTEL_BLRP_MAX_QUEUE_SIZE: "2048"
+  OTEL_BLRP_MAX_EXPORT_BATCH_SIZE: "512"
+  OTEL_BLRP_EXPORT_TIMEOUT: "10000"
+
+services:
+  order-service:
+    environment:
+      <<: *logging-environment
+
+  inventory-service:
+    environment:
+      <<: *logging-environment
+
+  shipment-service:
+    environment:
+      <<: *logging-environment
+
+  loki:
+    image: grafana/loki:3.5.7
+    command:
+      - -config.file=/etc/loki/loki.yml
+    restart: unless-stopped
+    user: "10001:10001"
+    volumes:
+      - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+    ports:
+      - "127.0.0.1:3100:3100"
+    networks:
+      - euroflow-network
+    mem_limit: 512m
+    cpus: 0.75
+    pids_limit: 128
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  otel-collector:
+    depends_on:
+      loki:
+        condition: service_started
+
+volumes:
+  loki-data:
