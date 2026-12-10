@@ -91,3 +91,14 @@ variable "tenant_id" {
     error_message = "Tenant ID must be a valid UUID."
   }
 }
+
+variable "node_max_count" {
+  description = "Maximum number of AKS system pool nodes."
+  type        = number
+  default     = 5
+
+  validation {
+    condition     = var.node_max_count >= 1 && var.node_max_count <= 5 && floor(var.node_max_count) == var.node_max_count
+    error_message = "Maximum node count must be an integer between 1 and 5."
+  }
+}
