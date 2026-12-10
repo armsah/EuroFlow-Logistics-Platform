@@ -104,3 +104,6 @@ playwright/.auth/
 blob-report/
 
 /.playwright-browsers/
+
+# k6 performance artifacts
+/performance-reports/

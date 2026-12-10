@@ -1,0 +1,24 @@
+performance:load:
+  stage: scan
+  image:
+    name: grafana/k6:1.5.0
+    entrypoint: [""]
+  allow_failure: false
+  dependencies: []
+  timeout: 15m
+  variables:
+    K6_PROFILE: "load"
+    K6_REPORT_DIR: "performance-reports"
+  script:
+    - test -n "$K6_BASE_URL"
+    - test -n "$K6_ACCESS_TOKEN"
+    - mkdir -p performance-reports
+    - k6 run tests/performance/logistics-api.js
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths:
+      - performance-reports/
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_TAG'

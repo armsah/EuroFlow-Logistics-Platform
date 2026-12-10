@@ -38,3 +38,4 @@ include:
   - local: '/.gitlab/ci/security.yml'
   - local: '/.gitlab/ci/quality.yml'
   - local: '/.gitlab/ci/e2e.yml'
+  - local: '/.gitlab/ci/performance.yml'
