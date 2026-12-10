@@ -2,62 +2,67 @@
   Skip to main content
 </a>
 
-<div class="application-shell">
-  <aside class="sidebar">
-    <a class="brand" routerLink="/dashboard">
-      <span class="brand-icon">EF</span>
-
-      <span>
-        <strong>EuroFlow</strong>
-        <small>Logistics Platform</small>
-      </span>
-    </a>
-
-    <div class="navigation-heading">WORKSPACE</div>
-
-    <nav aria-label="Main navigation">
-      @for (item of navigation; track item.route) {
-        <a
-          class="navigation-link"
-          [routerLink]="item.route"
-          routerLinkActive="active"
-          ariaCurrentWhenActive="page"
-        >
-          <span class="navigation-icon" aria-hidden="true">
-            {{ item.icon }}
-          </span>
-
-          {{ item.label }}
-        </a>
-      }
-    </nav>
-
-    <div class="sidebar-footer">
-      <span>EuroFlow Platform</span>
-      <small>Version 0.1.0</small>
-    </div>
-  </aside>
-
-  <div class="workspace">
-    <header class="topbar">
-      <div>
-        <strong>Operations Workspace</strong>
-        <span class="topbar-subtitle">
-          Cloud-Native Logistics
-        </span>
+@if (auth.isAuthenticated()) {
+  <div class="application-shell">
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-icon">EF</span>
+        <div>
+          <strong>EuroFlow</strong>
+          <small>Logistics Platform</small>
+        </div>
       </div>
 
-      <span class="environment-badge">
-        Foundation
-      </span>
-    </header>
+      <nav aria-label="Main navigation">
+        @for (item of navigation; track item.route) {
+          <a
+            class="navigation-link"
+            [routerLink]="item.route"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page">
+            <span class="navigation-icon">
+              {{ item.icon }}
+            </span>
+            {{ item.label }}
+          </a>
+        }
+      </nav>
 
-    <main id="main-content" class="main-content" tabindex="-1">
-      <router-outlet />
-    </main>
+      <div class="sidebar-footer">
+        Version 0.1.0
+      </div>
+    </aside>
 
-    <footer class="workspace-footer">
-      EuroFlow &mdash; Cloud-Native Logistics Platform
-    </footer>
+    <div class="workspace">
+      <header class="topbar">
+        <div>
+          <strong>Operations Workspace</strong>
+          <small>Cloud-Native Logistics</small>
+        </div>
+
+        <div class="auth-controls">
+          <span>{{ auth.displayName() }}</span>
+          <button type="button" (click)="signOut()">
+            Sign out
+          </button>
+        </div>
+
+        @if (authError()) {
+          <p role="alert">{{ authError() }}</p>
+        }
+      </header>
+
+      <main id="main-content" tabindex="-1">
+        <router-outlet />
+      </main>
+
+      <footer>
+        EuroFlow Cloud-Native Logistics Platform
+      </footer>
+    </div>
   </div>
-</div>
+} @else {
+  <main id="main-content" tabindex="-1" class="guest-workspace">
+    <router-outlet />
+  </main>
+}

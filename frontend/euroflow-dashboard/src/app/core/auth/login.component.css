@@ -1,0 +1,44 @@
+.login-panel {
+  max-width: 520px;
+  margin: 48px auto;
+  padding: 32px;
+  text-align: center;
+}
+
+.login-brand {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto 24px;
+  border-radius: 12px;
+  background: #10233f;
+  color: white;
+  font-size: 24px;
+  font-weight: 700;
+}
+
+button {
+  background: var(--primary, #2454a6);
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 12px 20px;
+  cursor: pointer;
+  font: inherit;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+[role="alert"] {
+  color: #b91c1c;
+}
+
+.security-note {
+  margin-top: 24px;
+  font-size: 13px;
+  color: #52647a;
+}

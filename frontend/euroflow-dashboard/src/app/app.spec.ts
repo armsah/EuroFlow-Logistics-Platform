@@ -1,72 +1,137 @@
 import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
 import { provideRouter } from '@angular/router';
 
-import { App } from './app';
-import { routes } from './app.routes';
+import {
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi
+} from 'vitest';
 
-describe('EuroFlow application shell', () => {
+import { App } from './app';
+import { AuthService } from './core/auth/auth.service';
+
+describe('App', () => {
+  const auth = {
+    isAuthenticated: signal(false),
+    displayName: signal('EuroFlow User'),
+    logout: vi.fn().mockResolvedValue(undefined)
+  };
+
   beforeEach(async () => {
+    auth.isAuthenticated.set(false);
+    vi.clearAllMocks();
+
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: auth
+        }
+      ]
     }).compileComponents();
   });
 
-  it('should create the application', () => {
+  it('creates the application', () => {
     const fixture = TestBed.createComponent(App);
 
     expect(fixture.componentInstance).toBeTruthy();
   });
 
-  it('should display the EuroFlow brand', () => {
-    const fixture = TestBed.createComponent(App);
+  it('renders the authenticated EuroFlow brand', () => {
+    auth.isAuthenticated.set(true);
 
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const element: HTMLElement = fixture.nativeElement;
-
-    expect(
-      element.querySelector('.brand')?.textContent,
-    ).toContain('EuroFlow');
+    expect(fixture.nativeElement.textContent)
+      .toContain('EuroFlow');
   });
 
-  it('should render four navigation links', () => {
-    const fixture = TestBed.createComponent(App);
+  it('renders four authenticated navigation links', () => {
+    auth.isAuthenticated.set(true);
 
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const element: HTMLElement = fixture.nativeElement;
-
     expect(
-      element.querySelectorAll('.navigation-link').length,
+      fixture.nativeElement.querySelectorAll(
+        '.navigation-link'
+      ).length
     ).toBe(4);
   });
 
-  it('should expose accessible main navigation', () => {
-    const fixture = TestBed.createComponent(App);
+  it('provides accessible navigation', () => {
+    auth.isAuthenticated.set(true);
 
+    const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
 
-    const element: HTMLElement = fixture.nativeElement;
-
     expect(
-      element.querySelector(
-        'nav[aria-label="Main navigation"]',
-      ),
+      fixture.nativeElement.querySelector('nav[aria-label]')
     ).toBeTruthy();
   });
 
-  it('should provide a skip navigation link', () => {
+  it('provides a skip link', () => {
     const fixture = TestBed.createComponent(App);
-
     fixture.detectChanges();
 
-    const element: HTMLElement = fixture.nativeElement;
+    expect(
+      fixture.nativeElement.querySelector(
+        'a[href="#main-content"]'
+      )
+    ).toBeTruthy();
+  });
+
+  it('hides navigation when unauthenticated', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
 
     expect(
-      element.querySelector(
-        'a[href="#main-content"]',
-      ),
-    ).toBeTruthy();
+      fixture.nativeElement.querySelectorAll(
+        '.navigation-link'
+      ).length
+    ).toBe(0);
+  });
+
+  it('hides sign-out controls when unauthenticated', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('.auth-controls')
+    ).toBeNull();
+  });
+
+  it('displays the authenticated user', () => {
+    auth.isAuthenticated.set(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent)
+      .toContain('EuroFlow User');
+  });
+
+  it('initiates sign-out', async () => {
+    auth.isAuthenticated.set(true);
+
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+
+    const button: HTMLButtonElement =
+      fixture.nativeElement.querySelector(
+        '.auth-controls button'
+      );
+
+    button.click();
+
+    await fixture.whenStable();
+
+    expect(auth.logout).toHaveBeenCalledOnce();
   });
 });

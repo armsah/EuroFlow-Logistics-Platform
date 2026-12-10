@@ -1,40 +1,54 @@
+import { describe, expect, it } from 'vitest';
+
 import { routes } from './app.routes';
 
-describe('EuroFlow application routes', () => {
-  it('should redirect the root path to dashboard', () => {
-    const route = routes.find(item => item.path === '');
+import {
+  authGuard,
+  guestGuard
+} from './core/auth/auth.guard';
 
-    expect(route?.redirectTo).toBe('dashboard');
-    expect(route?.pathMatch).toBe('full');
+describe('Application routes', () => {
+  const protectedPaths = [
+    'dashboard',
+    'orders',
+    'inventory',
+    'shipments'
+  ];
+
+  it('redirects root to dashboard', () => {
+    expect(routes.find(route => route.path === '')).toMatchObject({
+      redirectTo: 'dashboard',
+      pathMatch: 'full'
+    });
   });
 
-  it('should configure all four feature routes', () => {
-    const paths = routes.map(route => route.path);
-
-    expect(paths).toContain('dashboard');
-    expect(paths).toContain('orders');
-    expect(paths).toContain('inventory');
-    expect(paths).toContain('shipments');
+  it.each(protectedPaths)('defines route %s', path => {
+    expect(
+      routes.find(route => route.path === path)
+    ).toBeDefined();
   });
 
-  it('should lazy-load all feature components', () => {
-    const featurePaths = [
-      'dashboard',
-      'orders',
-      'inventory',
-      'shipments',
-    ];
-
-    for (const path of featurePaths) {
-      const route = routes.find(item => item.path === path);
-
-      expect(route?.loadComponent).toBeTypeOf('function');
-    }
+  it.each(protectedPaths)('lazy loads route %s', path => {
+    expect(
+      routes.find(route => route.path === path)?.loadComponent
+    ).toBeTypeOf('function');
   });
 
-  it('should configure a fallback route', () => {
-    const route = routes.find(item => item.path === '**');
+  it.each(protectedPaths)('protects route %s', path => {
+    expect(
+      routes.find(route => route.path === path)?.canActivate
+    ).toContain(authGuard);
+  });
 
-    expect(route?.redirectTo).toBe('dashboard');
+  it('configures the guest login route', () => {
+    expect(
+      routes.find(route => route.path === 'login')?.canActivate
+    ).toContain(guestGuard);
+  });
+
+  it('redirects unknown routes to dashboard', () => {
+    expect(
+      routes.find(route => route.path === '**')?.redirectTo
+    ).toBe('dashboard');
   });
 });

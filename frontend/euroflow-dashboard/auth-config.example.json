@@ -1,0 +1,5 @@
+{
+  "tenantId": "replace_with_entra_tenant_id",
+  "clientId": "replace_with_spa_application_client_id",
+  "apiClientId": "replace_with_api_application_client_id"
+}
