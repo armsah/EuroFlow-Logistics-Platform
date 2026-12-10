@@ -65,6 +65,10 @@ management:
       application: ${spring.application.name}
 
 euroflow:
+  deferred:
+    max-attempts: ${DEFERRED_MAX_ATTEMPTS:30}
+    batch-size: ${DEFERRED_BATCH_SIZE:20}
+    poll-interval-ms: ${DEFERRED_POLL_INTERVAL_MS:5000}
   security:
     jwt:
       issuer-uri: ${JWT_ISSUER_URI}
@@ -78,6 +82,8 @@ euroflow:
     scheduling-enabled: ${OUTBOX_SCHEDULING_ENABLED:true}
 
   messaging:
+    retry-interval-ms: ${KAFKA_RETRY_INTERVAL_MS:2000}
+    max-retries: ${KAFKA_MAX_RETRIES:5}
     enabled: ${KAFKA_MESSAGING_ENABLED:false}
     topic-partitions: ${KAFKA_TOPIC_PARTITIONS:3}
     replication-factor: ${KAFKA_TOPIC_REPLICATION_FACTOR:1}

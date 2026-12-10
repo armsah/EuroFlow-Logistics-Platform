@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import com.euroflow.events.EventCodec;
 import com.euroflow.events.EventTopics;
 import com.euroflow.order.application.OrderLifecycleService;
+import com.euroflow.order.application.SagaPrerequisiteException;
+import com.euroflow.order.infrastructure.deferred.DeferredSagaEventRepository;
 
 @Component
 @Profile("postgres")
@@ -20,13 +22,15 @@ import com.euroflow.order.application.OrderLifecycleService;
 public class OrderLifecycleEventListener {
 
     private final OrderLifecycleService service;
-
+    private final DeferredSagaEventRepository deferred;
     private final EventCodec codec = new EventCodec();
 
     public OrderLifecycleEventListener(
-            OrderLifecycleService service) {
+            OrderLifecycleService service,
+            DeferredSagaEventRepository deferred) {
 
         this.service = service;
+        this.deferred = deferred;
     }
 
     @KafkaListener(
@@ -40,10 +44,17 @@ public class OrderLifecycleEventListener {
     public void consume(
             ConsumerRecord<String, String> record) {
 
-        service.process(codec.decode(
+        var event = codec.decode(
                 record.topic(),
                 record.key(),
                 record.value()
-        ));
+        );
+
+        try {
+            service.process(event);
+
+        } catch (SagaPrerequisiteException exception) {
+            deferred.defer(event);
+        }
     }
 }

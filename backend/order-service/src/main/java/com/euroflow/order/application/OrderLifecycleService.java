@@ -1,8 +1,10 @@
 package com.euroflow.order.application;
 
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.context.annotation.Profile;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,8 +26,11 @@ import com.euroflow.order.infrastructure.inbox.OrderInbox;
 public class OrderLifecycleService {
 
     private final OrderRepository repository;
+
     private final OrderInbox inbox;
+
     private final OrderEventOutbox outbox;
+
     private final JdbcTemplate jdbc;
 
     public OrderLifecycleService(
@@ -45,12 +50,9 @@ public class OrderLifecycleService {
 
         EventContractRegistry.validate(event);
 
-        if (event.eventType()
-                != EventType.SHIPMENT_STATUS_CHANGED
-                && event.eventType()
-                != EventType.SHIPMENT_CREATION_FAILED
-                && event.eventType()
-                != EventType.INVENTORY_RELEASED) {
+        if (event.eventType() != EventType.SHIPMENT_STATUS_CHANGED
+                && event.eventType() != EventType.SHIPMENT_CREATION_FAILED
+                && event.eventType() != EventType.INVENTORY_RELEASED) {
 
             throw new IllegalArgumentException(
                     "Unsupported order lifecycle event");
@@ -61,6 +63,7 @@ public class OrderLifecycleService {
         }
 
         UUID tenantId = event.tenantId();
+
         UUID orderId = event.aggregateId();
 
         jdbc.queryForObject("""
@@ -78,250 +81,325 @@ public class OrderLifecycleService {
         Order order = repository.findByIdAndTenantId(
                 orderId,
                 tenantId
-        ).orElseThrow();
+        ).orElseThrow(() -> new IllegalStateException(
+                "Order not found for tenant"));
 
-        var saga = jdbc.queryForMap("""
-                SELECT reservation_id,
-                       shipment_id,
-                       shipment_version,
-                       shipment_status,
-                       inventory_state,
-                       shipment_state,
-                       compensation_state
-                FROM order_sagas
-                WHERE tenant_id = ?
-                  AND order_id = ?
-                FOR UPDATE
-                """,
-                tenantId,
-                orderId
-        );
+        Map<String, Object> saga;
+
+        try {
+
+            saga = jdbc.queryForMap("""
+                    SELECT reservation_id,
+                           shipment_id,
+                           shipment_version,
+                           shipment_status,
+                           inventory_state,
+                           shipment_state,
+                           compensation_state
+                    FROM order_sagas
+                    WHERE tenant_id = ?
+                      AND order_id = ?
+                    FOR UPDATE
+                    """,
+                    tenantId,
+                    orderId
+            );
+
+        } catch (EmptyResultDataAccessException exception) {
+
+            throw new SagaPrerequisiteException(
+                    "Order saga has not been initialized");
+        }
 
         switch (event.eventType()) {
 
-            case SHIPMENT_STATUS_CHANGED -> {
+            case SHIPMENT_STATUS_CHANGED ->
+                    processShipmentStatusChanged(
+                            event,
+                            order,
+                            saga
+                    );
 
-                var payload =
-                        (ShipmentStatusChangedPayload)
-                                event.payload();
+            case SHIPMENT_CREATION_FAILED ->
+                    processShipmentCreationFailed(
+                            event,
+                            saga
+                    );
 
-                if (!payload.shipmentId().equals(
-                        saga.get("shipment_id"))) {
-
-                    throw new IllegalStateException(
-                            "Shipment does not match saga");
-                }
-
-                long currentVersion =
-                        ((Number) saga.get("shipment_version"))
-                                .longValue();
-
-                if (payload.shipmentVersion()
-                        < currentVersion) {
-
-                    return;
-                }
-
-                if (payload.shipmentVersion()
-                        == currentVersion) {
-
-                    if (!payload.currentStatus().name().equals(
-                            saga.get("shipment_status"))) {
-
-                        throw new IllegalStateException(
-                                "Conflicting shipment version");
-                    }
-
-                    return;
-                }
-
-                if (!"RESERVED".equals(
-                        saga.get("inventory_state"))
-                        || !"CREATED".equals(
-                        saga.get("shipment_state"))) {
-
-                    throw new IllegalStateException(
-                            "Saga prerequisites incomplete");
-                }
-
-                if (!"NONE".equals(
-                        saga.get("compensation_state"))) {
-
-                    throw new IllegalStateException(
-                            "Shipment lifecycle conflicts with compensation");
-                }
-
-                if (order.getStatus() == OrderStatus.DELIVERED
-                        || order.getStatus() == OrderStatus.CANCELLED) {
-
-                    throw new IllegalStateException(
-                            "Order has reached a terminal state");
-                }
-
-                switch (payload.currentStatus()) {
-
-                    case IN_TRANSIT,
-                         OUT_FOR_DELIVERY,
-                         DELIVERY_FAILED -> {
-
-                        if (order.getStatus()
-                                == OrderStatus.SHIPMENT_CREATED) {
-
-                            order.ship();
-
-                            repository.save(order);
-
-                        } else if (order.getStatus()
-                                != OrderStatus.SHIPPED) {
-
-                            throw new IllegalStateException(
-                                    "Order cannot be shipped");
-                        }
-                    }
-
-                    case DELIVERED -> {
-
-                        if (order.getStatus()
-                                == OrderStatus.SHIPMENT_CREATED) {
-
-                            order.ship();
-                        }
-
-                        if (order.getStatus()
-                                != OrderStatus.SHIPPED) {
-
-                            throw new IllegalStateException(
-                                    "Order cannot be delivered");
-                        }
-
-                        order.deliver();
-
-                        repository.save(order);
-                    }
-
-                    case CANCELLED -> {
-
-                        if (order.getStatus()
-                                != OrderStatus.SHIPMENT_CREATED) {
-
-                            throw new IllegalStateException(
-                                    "Dispatched order cannot be cancelled");
-                        }
-
-                        requestRelease(
-                                event,
-                                (UUID) saga.get("reservation_id"),
-                                "SHIPMENT_CANCELLED"
-                        );
-                    }
-
-                    case READY_FOR_DISPATCH -> {
-
-                        if (order.getStatus()
-                                != OrderStatus.SHIPMENT_CREATED) {
-
-                            throw new IllegalStateException(
-                                    "Invalid shipment preparation state");
-                        }
-                    }
-
-                    default -> throw new IllegalStateException(
-                            "Invalid shipment lifecycle status");
-                }
-
-                jdbc.update("""
-                        UPDATE order_sagas
-                        SET shipment_version = ?,
-                            shipment_status = ?,
-                            updated_at = NOW()
-                        WHERE tenant_id = ?
-                          AND order_id = ?
-                        """,
-                        payload.shipmentVersion(),
-                        payload.currentStatus().name(),
-                        tenantId,
-                        orderId
-                );
-            }
-
-            case SHIPMENT_CREATION_FAILED -> {
-
-                var payload =
-                        (ShipmentCreationFailedPayload)
-                                event.payload();
-
-                if (!payload.reservationId().equals(
-                        saga.get("reservation_id"))
-                        || !"PENDING".equals(
-                        saga.get("shipment_state"))
-                        || !"RESERVED".equals(
-                        saga.get("inventory_state"))) {
-
-                    throw new IllegalStateException(
-                            "Invalid shipment failure outcome");
-                }
-
-                requestRelease(
-                        event,
-                        payload.reservationId(),
-                        payload.reason()
-                );
-            }
-
-            case INVENTORY_RELEASED -> {
-
-                var payload =
-                        (InventoryReleasedPayload)
-                                event.payload();
-
-                if (!payload.reservationId().equals(
-                        saga.get("reservation_id"))
-                        || !payload.sku().equals(order.getSku())
-                        || payload.quantity()
-                                != order.getQuantity()) {
-
-                    throw new IllegalStateException(
-                            "Released reservation does not match order");
-                }
-
-                if ("COMPLETED".equals(
-                        saga.get("compensation_state"))) {
-
-                    return;
-                }
-
-                if (!"REQUESTED".equals(
-                        saga.get("compensation_state"))) {
-
-                    throw new IllegalStateException(
-                            "Compensation was not requested");
-                }
-
-                order.cancel();
-
-                repository.save(order);
-
-                jdbc.update("""
-                        UPDATE order_sagas
-                        SET compensation_state = 'COMPLETED',
-                            updated_at = NOW()
-                        WHERE tenant_id = ?
-                          AND order_id = ?
-                        """,
-                        tenantId,
-                        orderId
-                );
-            }
+            case INVENTORY_RELEASED ->
+                    processInventoryReleased(
+                            event,
+                            order,
+                            saga
+                    );
 
             default -> throw new IllegalArgumentException(
                     "Unsupported lifecycle event");
         }
     }
 
+    private void processShipmentStatusChanged(
+            EventEnvelope<?> event,
+            Order order,
+            Map<String, Object> saga) {
+
+        var payload =
+                (ShipmentStatusChangedPayload) event.payload();
+
+        if ("REJECTED".equals(saga.get("inventory_state"))) {
+
+            throw new IllegalStateException(
+                    "Shipment cannot exist for rejected inventory");
+        }
+
+        if ("PENDING".equals(saga.get("shipment_state"))
+                || "PENDING".equals(saga.get("inventory_state"))) {
+
+            throw new SagaPrerequisiteException(
+                    "Shipment saga prerequisites incomplete");
+        }
+
+        if (!payload.shipmentId().equals(
+                saga.get("shipment_id"))) {
+
+            throw new IllegalStateException(
+                    "Shipment does not match saga");
+        }
+
+        long currentVersion =
+                ((Number) saga.get("shipment_version"))
+                        .longValue();
+
+        long incomingVersion =
+                payload.shipmentVersion();
+
+        String incomingStatus =
+                payload.currentStatus().name();
+
+        if (incomingVersion < currentVersion) {
+            return;
+        }
+
+        if (incomingVersion == currentVersion) {
+
+            if (!incomingStatus.equals(
+                    saga.get("shipment_status"))) {
+
+                throw new IllegalStateException(
+                        "Conflicting shipment status version");
+            }
+
+            return;
+        }
+
+        if (!"RESERVED".equals(
+                saga.get("inventory_state"))
+                || !"CREATED".equals(
+                        saga.get("shipment_state"))) {
+
+            throw new IllegalStateException(
+                    "Shipment lifecycle prerequisites invalid");
+        }
+
+        if (!"NONE".equals(
+                saga.get("compensation_state"))) {
+
+            throw new IllegalStateException(
+                    "Order compensation already initiated");
+        }
+
+        if (order.getStatus() == OrderStatus.DELIVERED
+                || order.getStatus() == OrderStatus.CANCELLED) {
+
+            throw new IllegalStateException(
+                    "Order has reached a terminal state");
+        }
+
+        switch (payload.currentStatus()) {
+
+            case READY_FOR_DISPATCH -> {
+
+                requireOrderStatus(
+                        order,
+                        OrderStatus.SHIPMENT_CREATED
+                );
+            }
+
+            case IN_TRANSIT,
+                 OUT_FOR_DELIVERY,
+                 DELIVERY_FAILED -> {
+
+                if (order.getStatus()
+                        == OrderStatus.SHIPMENT_CREATED) {
+
+                    order.ship();
+
+                    repository.save(order);
+
+                } else {
+
+                    requireOrderStatus(
+                            order,
+                            OrderStatus.SHIPPED
+                    );
+                }
+            }
+
+            case DELIVERED -> {
+
+                if (order.getStatus()
+                        == OrderStatus.SHIPMENT_CREATED) {
+
+                    order.ship();
+                }
+
+                requireOrderStatus(
+                        order,
+                        OrderStatus.SHIPPED
+                );
+
+                order.deliver();
+
+                repository.save(order);
+            }
+
+            case CANCELLED -> {
+
+                requireOrderStatus(
+                        order,
+                        OrderStatus.SHIPMENT_CREATED
+                );
+
+                requestRelease(
+                        event,
+                        (UUID) saga.get("reservation_id"),
+                        "SHIPMENT_CANCELLED"
+                );
+            }
+
+            default -> throw new IllegalArgumentException(
+                    "Unsupported shipment lifecycle status");
+        }
+
+        jdbc.update("""
+                UPDATE order_sagas
+                SET shipment_version = ?,
+                    shipment_status = ?,
+                    updated_at = NOW()
+                WHERE tenant_id = ?
+                  AND order_id = ?
+                """,
+                incomingVersion,
+                incomingStatus,
+                event.tenantId(),
+                event.aggregateId()
+        );
+    }
+
+    private void processShipmentCreationFailed(
+            EventEnvelope<?> event,
+            Map<String, Object> saga) {
+
+        var payload =
+                (ShipmentCreationFailedPayload) event.payload();
+
+        if ("PENDING".equals(
+                saga.get("inventory_state"))) {
+
+            throw new SagaPrerequisiteException(
+                    "Inventory reservation outcome not received");
+        }
+
+        if (!payload.reservationId().equals(
+                saga.get("reservation_id"))) {
+
+            throw new IllegalStateException(
+                    "Reservation does not match saga");
+        }
+
+        if (!"RESERVED".equals(
+                saga.get("inventory_state"))) {
+
+            throw new IllegalStateException(
+                    "Inventory has not been reserved");
+        }
+
+        if (!"PENDING".equals(
+                saga.get("shipment_state"))) {
+
+            throw new IllegalStateException(
+                    "Shipment creation outcome conflicts with saga");
+        }
+
+        requestRelease(
+                event,
+                payload.reservationId(),
+                payload.reason()
+        );
+    }
+
+    private void processInventoryReleased(
+            EventEnvelope<?> event,
+            Order order,
+            Map<String, Object> saga) {
+
+        var payload =
+                (InventoryReleasedPayload) event.payload();
+
+        if (!payload.reservationId().equals(
+                saga.get("reservation_id"))) {
+
+            throw new IllegalStateException(
+                    "Released reservation does not match saga");
+        }
+
+        if (!order.hasProductDetails()
+                || !payload.sku().equals(order.getSku())
+                || payload.quantity() != order.getQuantity()) {
+
+            throw new IllegalStateException(
+                    "Released inventory does not match order");
+        }
+
+        String compensationState =
+                (String) saga.get("compensation_state");
+
+        if ("COMPLETED".equals(compensationState)) {
+            return;
+        }
+
+        if (!"REQUESTED".equals(compensationState)) {
+
+            throw new IllegalStateException(
+                    "Inventory release was not requested");
+        }
+
+        order.cancel();
+
+        repository.save(order);
+
+        jdbc.update("""
+                UPDATE order_sagas
+                SET compensation_state = 'COMPLETED',
+                    updated_at = NOW()
+                WHERE tenant_id = ?
+                  AND order_id = ?
+                """,
+                event.tenantId(),
+                event.aggregateId()
+        );
+    }
+
     private void requestRelease(
             EventEnvelope<?> event,
             UUID reservationId,
             String reason) {
+
+        if (reservationId == null) {
+
+            throw new IllegalStateException(
+                    "Reservation identifier is required");
+        }
 
         int updated = jdbc.update("""
                 UPDATE order_sagas
@@ -339,7 +417,7 @@ public class OrderLifecycleService {
             return;
         }
 
-        outbox.append(EventEnvelope.create(
+        var releaseEvent = EventEnvelope.create(
                 EventType.INVENTORY_RELEASE_REQUESTED,
                 event.tenantId(),
                 event.aggregateId(),
@@ -352,6 +430,23 @@ public class OrderLifecycleService {
                         reservationId,
                         reason
                 )
-        ));
+        );
+
+        outbox.append(releaseEvent);
+    }
+
+    private void requireOrderStatus(
+            Order order,
+            OrderStatus expectedStatus) {
+
+        if (order.getStatus() != expectedStatus) {
+
+            throw new IllegalStateException(
+                    "Expected order status "
+                            + expectedStatus
+                            + " but found "
+                            + order.getStatus()
+            );
+        }
     }
 }

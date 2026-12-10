@@ -78,6 +78,7 @@ class OrderSagaIntegrationTest {
     @BeforeEach
     void setUp() {
 
+        jdbc.update("DELETE FROM deferred_saga_events");
         jdbc.update("DELETE FROM order_sagas");
         jdbc.update("DELETE FROM inbox_events");
         jdbc.update("DELETE FROM outbox_events");
@@ -519,6 +520,294 @@ class OrderSagaIntegrationTest {
                         tenantId,
                         orderId
                 )
+        );
+    }
+
+
+
+    @Autowired
+    private com.euroflow.order.infrastructure.deferred.DeferredSagaEventRepository
+            deferredRepository;
+
+    @Autowired
+    private com.euroflow.order.infrastructure.deferred.DeferredSagaEventProcessor
+            deferredProcessor;
+
+    @Autowired
+    private com.euroflow.order.infrastructure.deferred.DeferredSagaRecoveryService
+            deferredRecovery;
+
+    @Autowired
+    private com.euroflow.order.infrastructure.outbox.OutboxRecoveryService
+            outboxRecovery;
+
+    @Test
+    void shouldProcessDeferredShipmentEvent() {
+
+        var dispatched = statusChanged(
+                ShipmentEventStatus.READY_FOR_DISPATCH,
+                ShipmentEventStatus.IN_TRANSIT,
+                2
+        );
+
+        org.junit.jupiter.api.Assertions.assertThrows(
+                SagaPrerequisiteException.class,
+                () -> lifecycle.process(dispatched)
+        );
+
+        deferredRepository.defer(dispatched);
+        deferredRepository.defer(dispatched);
+
+        assertEquals(
+                1L,
+                jdbc.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM deferred_saga_events
+                        WHERE event_id = ?
+                        """,
+                        Long.class,
+                        dispatched.eventId()
+                )
+        );
+
+        createShipmentSaga();
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                deferredProcessor.processNext()
+        );
+
+        assertEquals(
+                OrderStatus.SHIPPED,
+                status()
+        );
+
+        assertEquals(
+                "PROCESSED",
+                jdbc.queryForObject("""
+                        SELECT status
+                        FROM deferred_saga_events
+                        WHERE event_id = ?
+                        """,
+                        String.class,
+                        dispatched.eventId()
+                )
+        );
+    }
+
+    @Test
+    void shouldRetainDeferredEventWhenPrerequisitesMissing() {
+
+        var dispatched = statusChanged(
+                ShipmentEventStatus.READY_FOR_DISPATCH,
+                ShipmentEventStatus.IN_TRANSIT,
+                2
+        );
+
+        deferredRepository.defer(dispatched);
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                deferredProcessor.processNext()
+        );
+
+        assertEquals(
+                "PENDING",
+                jdbc.queryForObject("""
+                        SELECT status
+                        FROM deferred_saga_events
+                        WHERE event_id = ?
+                        """,
+                        String.class,
+                        dispatched.eventId()
+                )
+        );
+
+        assertEquals(
+                1,
+                jdbc.queryForObject("""
+                        SELECT attempts
+                        FROM deferred_saga_events
+                        WHERE event_id = ?
+                        """,
+                        Integer.class,
+                        dispatched.eventId()
+                )
+        );
+
+        assertEquals(
+                OrderStatus.CREATED,
+                status()
+        );
+    }
+
+    @Test
+    void shouldRecoverFailedDeferredEvent() {
+
+        var dispatched = statusChanged(
+                ShipmentEventStatus.READY_FOR_DISPATCH,
+                ShipmentEventStatus.IN_TRANSIT,
+                2
+        );
+
+        deferredRepository.defer(dispatched);
+
+        jdbc.update("""
+                UPDATE deferred_saga_events
+                SET status = 'FAILED',
+                    attempts = 30
+                WHERE event_id = ?
+                """,
+                dispatched.eventId()
+        );
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                deferredRecovery.requeue(
+                        UUID.randomUUID(),
+                        dispatched.eventId()
+                )
+        );
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                deferredRecovery.requeue(
+                        tenantId,
+                        dispatched.eventId()
+                )
+        );
+
+        createShipmentSaga();
+
+        deferredProcessor.processNext();
+
+        assertEquals(
+                OrderStatus.SHIPPED,
+                status()
+        );
+    }
+
+    @Test
+    void shouldRecoverFailedOutboxEvent() {
+
+        UUID eventId = jdbc.queryForObject("""
+                SELECT event_id
+                FROM outbox_events
+                WHERE tenant_id = ?
+                  AND aggregate_id = ?
+                  AND event_type = 'ORDER_CREATED'
+                """,
+                UUID.class,
+                tenantId,
+                orderId
+        );
+
+        String originalPayload = jdbc.queryForObject("""
+                SELECT payload
+                FROM outbox_events
+                WHERE event_id = ?
+                """,
+                String.class,
+                eventId
+        );
+
+        jdbc.update("""
+                UPDATE outbox_events
+                SET status = 'FAILED',
+                    attempts = 10
+                WHERE event_id = ?
+                """,
+                eventId
+        );
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                outboxRecovery.requeue(
+                        UUID.randomUUID(),
+                        eventId
+                )
+        );
+
+        org.junit.jupiter.api.Assertions.assertTrue(
+                outboxRecovery.requeue(
+                        tenantId,
+                        eventId
+                )
+        );
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                outboxRecovery.requeue(
+                        tenantId,
+                        eventId
+                )
+        );
+
+        assertEquals(
+                "PENDING",
+                jdbc.queryForObject("""
+                        SELECT status
+                        FROM outbox_events
+                        WHERE event_id = ?
+                        """,
+                        String.class,
+                        eventId
+                )
+        );
+
+        assertEquals(
+                originalPayload,
+                jdbc.queryForObject("""
+                        SELECT payload
+                        FROM outbox_events
+                        WHERE event_id = ?
+                        """,
+                        String.class,
+                        eventId
+                )
+        );
+    }
+
+    @Test
+    void shouldNotRequeuePendingDeferredEvent() {
+
+        var dispatched = statusChanged(
+                ShipmentEventStatus.READY_FOR_DISPATCH,
+                ShipmentEventStatus.IN_TRANSIT,
+                2
+        );
+
+        deferredRepository.defer(dispatched);
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                deferredRecovery.requeue(
+                        tenantId,
+                        dispatched.eventId()
+                )
+        );
+    }
+
+    @Test
+    void shouldNotProcessDeferredEventBeforeRetryTime() {
+
+        var dispatched = statusChanged(
+                ShipmentEventStatus.READY_FOR_DISPATCH,
+                ShipmentEventStatus.IN_TRANSIT,
+                2
+        );
+
+        deferredRepository.defer(dispatched);
+
+        jdbc.update("""
+                UPDATE deferred_saga_events
+                SET next_attempt_at =
+                    NOW() + INTERVAL '1 hour'
+                WHERE event_id = ?
+                """,
+                dispatched.eventId()
+        );
+
+        org.junit.jupiter.api.Assertions.assertFalse(
+                deferredProcessor.processNext()
+        );
+
+        assertEquals(
+                OrderStatus.CREATED,
+                status()
         );
     }
 
