@@ -1,0 +1,30 @@
+e2e:system:
+  stage: scan
+  image: node:24-bookworm
+  variables:
+    PLAYWRIGHT_BROWSERS_PATH: "$CI_PROJECT_DIR/.playwright-browsers"
+  cache:
+    key:
+      files:
+        - frontend/euroflow-dashboard/package-lock.json
+      prefix: playwright
+    paths:
+      - .npm/
+      - .playwright-browsers/
+    policy: pull-push
+  allow_failure: false
+  dependencies: []
+  script:
+    - test -n "$E2E_BASE_URL"
+    - cd frontend/euroflow-dashboard
+    - npm ci --prefer-offline --no-audit --no-fund
+    - npx playwright install --with-deps chromium
+    - npm run test:e2e -- --project=chromium
+  artifacts:
+    when: always
+    expire_in: 7 days
+    reports:
+      junit: frontend/euroflow-dashboard/test-results/e2e-junit.xml
+    paths:
+      - frontend/euroflow-dashboard/playwright-report/
+      - frontend/euroflow-dashboard/test-results/

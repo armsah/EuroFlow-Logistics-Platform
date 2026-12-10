@@ -94,3 +94,13 @@ trivy-report.json
 .scannerwork/
 quality-reports/
 sonar-report.json
+
+# Playwright end-to-end testing
+playwright-report/
+test-results/
+playwright/.auth/
+.e2e/
+.env.e2e
+blob-report/
+
+/.playwright-browsers/
