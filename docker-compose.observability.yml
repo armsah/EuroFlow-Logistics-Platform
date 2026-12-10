@@ -1,0 +1,161 @@
+x-otel-environment: &otel-environment
+  JAVA_TOOL_OPTIONS: >-
+    -XX:MaxRAMPercentage=60.0
+    -XX:+ExitOnOutOfMemoryError
+    -Dfile.encoding=UTF-8
+    -Duser.timezone=UTC
+    -javaagent:/opt/opentelemetry/opentelemetry-javaagent.jar
+
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+
+  OTEL_TRACES_EXPORTER: otlp
+  OTEL_METRICS_EXPORTER: none
+  OTEL_LOGS_EXPORTER: none
+
+  OTEL_PROPAGATORS: tracecontext,baggage
+  OTEL_TRACES_SAMPLER: parentbased_traceidratio
+  OTEL_TRACES_SAMPLER_ARG: "1.0"
+
+  OTEL_BSP_SCHEDULE_DELAY: "2000"
+  OTEL_BSP_MAX_QUEUE_SIZE: "2048"
+  OTEL_BSP_MAX_EXPORT_BATCH_SIZE: "512"
+  OTEL_BSP_EXPORT_TIMEOUT: "10000"
+
+  OTEL_INSTRUMENTATION_KAFKA_ENABLED: "true"
+
+  OTEL_INSTRUMENTATION_SPRING_KAFKA_ENABLED: "true"
+
+
+  OTEL_INSTRUMENTATION_JDBC_ENABLED: "true"
+  OTEL_INSTRUMENTATION_SPRING_WEBMVC_ENABLED: "true"
+
+  OTEL_INSTRUMENTATION_LOGBACK_MDC_ENABLED: "true"
+
+  OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_REQUEST_HEADERS: ""
+  OTEL_INSTRUMENTATION_HTTP_SERVER_CAPTURE_RESPONSE_HEADERS: ""
+
+  OTEL_INSTRUMENTATION_JDBC_STATEMENT_SANITIZER_ENABLED: "true"
+
+  OTEL_RESOURCE_ATTRIBUTES: >-
+    service.namespace=euroflow,
+    service.version=0.1.0,
+    deployment.environment.name=local
+
+services:
+  tempo:
+    image: grafana/tempo:2.9.0
+
+    command:
+      - -config.file=/etc/tempo/tempo.yml
+
+    restart: unless-stopped
+
+    user: "10001:10001"
+
+    volumes:
+      - ./observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+      - tempo-data:/var/tempo
+
+    ports:
+      - "127.0.0.1:3200:3200"
+
+    expose:
+      - "4317"
+      - "4318"
+
+    networks:
+      - euroflow-network
+
+    mem_limit: 512m
+    cpus: 1.0
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.139.0
+
+    command:
+      - --config=/etc/otelcol-contrib/config.yml
+
+    restart: unless-stopped
+
+    depends_on:
+      tempo:
+        condition: service_started
+
+    volumes:
+      - ./observability/opentelemetry/collector-config.yml:/etc/otelcol-contrib/config.yml:ro
+
+    ports:
+      - "127.0.0.1:13133:13133"
+
+    expose:
+      - "4317"
+      - "4318"
+
+    networks:
+      - euroflow-network
+
+    mem_limit: 256m
+    cpus: 0.5
+
+    read_only: true
+
+    cap_drop:
+      - ALL
+
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  order-service:
+    environment:
+      <<: *otel-environment
+      OTEL_SERVICE_NAME: euroflow-order-service
+
+    mem_limit: 1024m
+
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  inventory-service:
+    environment:
+      <<: *otel-environment
+      OTEL_SERVICE_NAME: euroflow-inventory-service
+
+    mem_limit: 1024m
+
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+  shipment-service:
+    environment:
+      <<: *otel-environment
+      OTEL_SERVICE_NAME: euroflow-shipment-service
+
+    mem_limit: 1024m
+
+    depends_on:
+      otel-collector:
+        condition: service_started
+
+volumes:
+  tempo-data:

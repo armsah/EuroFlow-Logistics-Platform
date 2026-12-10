@@ -21,6 +21,18 @@ RUN set -eux; \
     mkdir -p /output; \
     cp shipment-service/target/shipment-service-*.jar /output/application.jar
 
+FROM alpine:3.22 AS telemetry-agent
+
+ARG OTEL_JAVA_AGENT_VERSION=2.21.0
+
+RUN apk add --no-cache curl ca-certificates \
+    && mkdir -p /otel \
+    && curl --fail --silent --show-error --location \
+       --retry 3 \
+       "https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v${OTEL_JAVA_AGENT_VERSION}/opentelemetry-javaagent.jar" \
+       --output /otel/opentelemetry-javaagent.jar \
+    && test -s /otel/opentelemetry-javaagent.jar
+
 FROM eclipse-temurin:21-jre-jammy AS runtime
 
 LABEL org.opencontainers.image.title="EuroFlow shipment-service"
@@ -50,6 +62,10 @@ ENV SHIPMENT_SERVER_PORT=8084
 ENV SHIPMENT_SERVER_ADDRESS=0.0.0.0
 
 EXPOSE 8084
+
+COPY --from=telemetry-agent --chown=10001:10001 \
+    /otel/opentelemetry-javaagent.jar \
+    /opt/opentelemetry/opentelemetry-javaagent.jar
 
 USER 10001:10001
 
