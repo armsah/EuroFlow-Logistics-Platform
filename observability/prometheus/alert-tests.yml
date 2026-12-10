@@ -1,0 +1,59 @@
+rule_files:
+  - rules/euroflow-alerts.yml
+
+evaluation_interval: 15s
+
+tests:
+  - interval: 15s
+
+    input_series:
+      - series: 'up{job="euroflow-order-service",instance="order-service:8081"}'
+        values: '0+0x8'
+
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: EuroFlowServiceDown
+
+        exp_alerts:
+          - exp_labels:
+              job: euroflow-order-service
+              instance: order-service:8081
+              severity: critical
+
+            exp_annotations:
+              summary: "EuroFlow service unavailable"
+              description: "euroflow-order-service has failed metrics scraping for one minute."
+
+  - interval: 15s
+
+    input_series:
+      - series: 'up{job="euroflow-order-service",instance="order-service:8081"}'
+        values: '1+0x8'
+
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: EuroFlowServiceDown
+        exp_alerts: []
+
+  - interval: 15s
+
+    input_series:
+      - series: 'hikaricp_connections_active{application="order-service",pool="test"}'
+        values: '10+0x12'
+
+      - series: 'hikaricp_connections_max{application="order-service",pool="test"}'
+        values: '10+0x12'
+
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: EuroFlowDatabasePoolSaturation
+
+        exp_alerts:
+          - exp_labels:
+              application: order-service
+              pool: test
+              severity: warning
+
+            exp_annotations:
+              summary: "Database connection pool saturation"
+              description: "order-service connection pool exceeds 90 percent utilization."
