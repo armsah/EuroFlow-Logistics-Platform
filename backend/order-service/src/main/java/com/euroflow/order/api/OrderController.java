@@ -1,19 +1,25 @@
 package com.euroflow.order.api;
 
+import java.net.URI;
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.context.annotation.Profile;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.euroflow.order.api.dto.CreateOrderRequest;
 import com.euroflow.order.api.dto.OrderResponse;
 import com.euroflow.order.application.CreateOrderCommand;
 import com.euroflow.order.application.OrderService;
 
 import jakarta.validation.Valid;
-
-import org.springframework.context.annotation.Profile;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
-import java.net.URI;
-import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/orders")
@@ -33,7 +39,9 @@ public class OrderController {
         
         CreateOrderCommand command = new CreateOrderCommand(
             tenantId,
-            request.customerReference()
+            request.customerReference(),
+            request.sku(),
+            request.quantity()
         );
 
         OrderResponse response =

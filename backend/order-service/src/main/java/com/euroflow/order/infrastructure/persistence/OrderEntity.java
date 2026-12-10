@@ -1,11 +1,18 @@
 package com.euroflow.order.infrastructure.persistence;
 
-import com.euroflow.order.domain.Order;
-import com.euroflow.order.domain.OrderStatus;
-import jakarta.persistence.*;
-
 import java.time.Instant;
 import java.util.UUID;
+
+import com.euroflow.order.domain.Order;
+import com.euroflow.order.domain.OrderStatus;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 
 @Entity
 @Table(name = "orders")
@@ -36,6 +43,12 @@ public class OrderEntity {
     @Column(nullable = false)
     private Long version;
 
+    @Column(name = "sku", length = 100, updatable = false)
+    private String sku;
+
+    @Column(name = "quantity", updatable = false)
+    private Integer quantity;
+
     protected OrderEntity() {
     }
 
@@ -48,6 +61,8 @@ public class OrderEntity {
         entity.status = order.getStatus();
         entity.createdAt = order.getCreatedAt();
         entity.version = order.getVersion();
+        entity.sku = order.getSku();
+        entity.quantity = order.getQuantity();
 
         return entity;
     }
@@ -57,6 +72,8 @@ public class OrderEntity {
                 id,
                 tenantId,
                 customerReference,
+                sku,
+                quantity,
                 status,
                 createdAt,
                 version
