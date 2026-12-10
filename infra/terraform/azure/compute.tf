@@ -26,6 +26,7 @@ resource "azurerm_kubernetes_cluster" "main" {
   resource_group_name = azurerm_resource_group.main.name
   dns_prefix          = local.name
   sku_tier            = "Free"
+  node_resource_group = "rg-${local.name}-nodes"
 
   role_based_access_control_enabled = true
   local_account_disabled            = true
@@ -51,8 +52,7 @@ resource "azurerm_kubernetes_cluster" "main" {
     type                 = "VirtualMachineScaleSets"
     auto_scaling_enabled = true
     min_count            = var.node_count
-    max_count            = 5
-
+    max_count            = var.node_max_count
     upgrade_settings {
       max_surge = "33%"
     }
