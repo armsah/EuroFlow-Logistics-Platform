@@ -107,3 +107,6 @@ blob-report/
 
 # k6 performance artifacts
 /performance-reports/
+
+# Resilience testing artifacts
+/resilience-reports/
