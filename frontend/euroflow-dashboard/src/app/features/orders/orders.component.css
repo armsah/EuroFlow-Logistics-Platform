@@ -1,0 +1,159 @@
+.metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.metric {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.metric span {
+  color: #52647a;
+  font-size: 14px;
+}
+
+.metric strong {
+  font-size: 30px;
+  color: #10233f;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 2fr 2fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+input,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: white;
+  color: #17263c;
+  font: inherit;
+}
+
+button {
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 10px 16px;
+  background: white;
+  color: #17263c;
+  font: inherit;
+  cursor: pointer;
+}
+
+.primary-button {
+  background: #2454a6;
+  color: white;
+  border-color: #2454a6;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.validation-error {
+  color: #b91c1c;
+}
+
+.error-banner,
+.success-banner {
+  padding: 16px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.error-banner {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.success-banner {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.orders-panel {
+  margin-top: 24px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  margin: 20px 0;
+}
+
+.table-container {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+caption {
+  text-align: left;
+  padding: 12px 0;
+  color: #52647a;
+  font-size: 13px;
+}
+
+th,
+td {
+  padding: 14px 12px;
+  border-bottom: 1px solid #dce3ed;
+  font-size: 14px;
+}
+
+th {
+  background: #f4f6fa;
+  white-space: nowrap;
+}
+
+.order-id {
+  font-family: monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  min-width: 140px;
+}
+
+@media (max-width: 850px) {
+  .metrics-grid,
+  .form-grid,
+  .filters {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,30 +1,211 @@
-<section class="page-header">
-  <span class="eyebrow">LOGISTICS OPERATIONS</span>
-
+<header class="page-header">
   <h1>Order Management</h1>
+  <p>Create, monitor and manage logistics orders.</p>
+</header>
 
-  <p>Create, monitor and manage customer orders.</p>
+<section class="metrics-grid" aria-label="Order metrics">
+  <article class="panel metric">
+    <span>Total loaded orders</span>
+    <strong>{{ orders().length }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Delivered</span>
+    <strong>{{ deliveredCount() }}</strong>
+  </article>
+
+  <article class="panel metric">
+    <span>Rejected or cancelled</span>
+    <strong>{{ rejectedCount() }}</strong>
+  </article>
 </section>
 
-<section class="panel">
-  <h2>Module Capabilities</h2>
+@if (error(); as failure) {
+  <section class="error-banner" role="alert">
+    <p>{{ failure.message }}</p>
 
-  <ul class="capability-list">
-    <li>Customer order creation</li>
-    <li>Order lifecycle monitoring</li>
-    <li>Inventory reservation coordination</li>
-  </ul>
+    @if (failure.authenticationRequired) {
+      <button
+        type="button"
+        [disabled]="recovering()"
+        (click)="recoverAuthentication()">
+        Renew authentication
+      </button>
+    }
+  </section>
+}
+
+@if (success()) {
+  <p class="success-banner" role="status">
+    {{ success() }}
+  </p>
+}
+
+<section class="panel">
+  <h2>Create Order</h2>
+
+  <form
+    [formGroup]="form"
+    (ngSubmit)="createOrder()"
+    novalidate>
+
+    <div class="form-grid">
+      <div class="form-field">
+        <label for="customer-reference">
+          Customer reference
+        </label>
+
+        <input
+          id="customer-reference"
+          formControlName="customerReference"
+          maxlength="100"
+          required
+          placeholder="CUSTOMER-001">
+
+        @if (
+          form.controls.customerReference.touched &&
+          form.controls.customerReference.invalid
+        ) {
+          <small class="validation-error">
+            Enter a non-blank reference of up to 100 characters.
+          </small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="sku">Product SKU</label>
+
+        <input
+          id="sku"
+          formControlName="sku"
+          maxlength="100"
+          required
+          placeholder="SKU-001">
+
+        @if (
+          form.controls.sku.touched &&
+          form.controls.sku.invalid
+        ) {
+          <small class="validation-error">
+            Enter a non-blank SKU of up to 100 characters.
+          </small>
+        }
+      </div>
+
+      <div class="form-field">
+        <label for="quantity">Quantity</label>
+
+        <input
+          id="quantity"
+          type="number"
+          formControlName="quantity"
+          min="1"
+          max="2147483647"
+          step="1"
+          required>
+
+        @if (
+          form.controls.quantity.touched &&
+          form.controls.quantity.invalid
+        ) {
+          <small class="validation-error">
+            Enter a positive whole number.
+          </small>
+        }
+      </div>
+    </div>
+
+    <button
+      type="submit"
+      class="primary-button"
+      [disabled]="submitting() || loading()">
+      {{ submitting() ? 'Creating order...' : 'Create order' }}
+    </button>
+  </form>
 </section>
 
-<section class="panel">
-  <h2>Operational Data</h2>
+<section class="panel orders-panel">
+  <div class="section-header">
+    <h2>Operational Orders</h2>
 
-  <div class="empty-state">
-    <strong>API integration pending</strong>
-
-    <p>
-      Live operational data will become available
-      after authenticated backend integration.
-    </p>
+    <button
+      type="button"
+      (click)="loadOrders()"
+      [disabled]="loading() || submitting()">
+      {{ loading() ? 'Refreshing...' : 'Refresh orders' }}
+    </button>
   </div>
+
+  <div class="filters">
+    <div class="form-field">
+      <label for="order-search">Search orders</label>
+
+      <input
+        id="order-search"
+        type="search"
+        placeholder="Reference, SKU or order ID"
+        [value]="search()"
+        (input)="updateSearch($event)">
+    </div>
+
+    <div class="form-field">
+      <label for="status-filter">Status</label>
+
+      <select
+        id="status-filter"
+        [value]="statusFilter()"
+        (change)="updateStatus($event)">
+
+        <option value="ALL">All statuses</option>
+
+        @for (status of statuses; track status) {
+          <option [value]="status">
+            {{ status }}
+          </option>
+        }
+      </select>
+    </div>
+  </div>
+
+  @if (loading()) {
+    <p role="status">Loading orders...</p>
+  }
+
+  @if (!loading() && loaded() && filteredOrders().length === 0) {
+    <p class="empty-state">No matching orders found.</p>
+  }
+
+  @if (filteredOrders().length > 0) {
+    <div class="table-container">
+      <table>
+        <caption>Logistics order records</caption>
+
+        <thead>
+          <tr>
+            <th scope="col">Order ID</th>
+            <th scope="col">Customer reference</th>
+            <th scope="col">SKU</th>
+            <th scope="col">Quantity</th>
+            <th scope="col">Status</th>
+            <th scope="col">Created</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          @for (order of filteredOrders(); track order.id) {
+            <tr>
+              <td class="order-id">{{ order.id }}</td>
+              <td>{{ order.customerReference }}</td>
+              <td>{{ order.sku ?? 'N/A' }}</td>
+              <td>{{ order.quantity ?? 'N/A' }}</td>
+              <td>
+                <app-order-status [status]="order.status" />
+              </td>
+              <td>{{ order.createdAt | date:'medium' }}</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 </section>
