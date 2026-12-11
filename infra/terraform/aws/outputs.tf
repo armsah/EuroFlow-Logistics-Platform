@@ -48,8 +48,9 @@ output "kubernetes_credentials_command" {
 output "helm_values" {
   value = {
     global = {
-      environment   = "aws"
-      imageRegistry = split("/", aws_ecr_repository.application["order-service"].repository_url)[0]
+      environment     = "aws"
+      imageRepository = var.project_name
+      imageRegistry   = split("/", aws_ecr_repository.application["order-service"].repository_url)[0]
     }
 
     backend = {
