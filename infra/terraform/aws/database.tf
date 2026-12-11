@@ -55,10 +55,10 @@ resource "aws_db_instance" "main" {
 
   backup_retention_period = 7
   copy_tags_to_snapshot   = true
-  deletion_protection     = true
-  skip_final_snapshot     = false
+  deletion_protection     = var.postgres_deletion_protection
+  skip_final_snapshot     = var.postgres_skip_final_snapshot
 
-  final_snapshot_identifier = "${local.name}-postgres-final"
+  final_snapshot_identifier = var.postgres_skip_final_snapshot ? null : "${local.name}-postgres-final"
 
   auto_minor_version_upgrade = true
   apply_immediately          = false

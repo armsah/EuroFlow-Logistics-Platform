@@ -60,3 +60,15 @@ variable "authorized_ip_ranges" {
     error_message = "Provide trusted IPv4 CIDRs; unrestricted access is prohibited."
   }
 }
+
+variable "postgres_deletion_protection" {
+  description = "Protect PostgreSQL from accidental deletion."
+  type        = bool
+  default     = true
+}
+
+variable "postgres_skip_final_snapshot" {
+  description = "Skip the final database snapshot only for disposable environments."
+  type        = bool
+  default     = false
+}
