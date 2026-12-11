@@ -1,213 +1,88 @@
 # EuroFlow — Cloud-Native Logistics Platform
 
-An event-driven logistics platform implementing distributed order
-management, inventory reservation and shipment fulfillment using
-Java, Spring Boot, Angular, PostgreSQL and Apache Kafka.
+## Overview
 
-## Project Overview
+EuroFlow is a distributed logistics application designed to coordinate order management, inventory reservation and shipment fulfillment.
 
-EuroFlow demonstrates the engineering of independently deployable
-microservices, asynchronous business workflows, secure multi-tenant
-APIs, infrastructure as code, automated quality gates and operational
-observability.
+I developed this project to explore the engineering challenges involved in building reliable business applications where multiple independent services must work together, maintain data consistency and recover from operational failures.
 
-## Core Capabilities
+The project covers the complete development lifecycle, from domain modelling and application development to automated testing, cloud deployment and operational monitoring.
 
-- Order lifecycle management.
-- Inventory reservation and compensation.
-- Shipment creation and fulfillment.
-- Shipment failure and retry workflows.
-- Transactional outbox and idempotent consumers.
-- Saga-based distributed business coordination.
-- Microsoft Entra ID authentication and authorization.
-- Tenant-scoped data access.
-- Angular logistics dashboard.
-- Distributed tracing, monitoring and centralized logging.
+## 1. What problem is solved?
 
-## Technology Stack
+Logistics operations involve several interconnected processes. Placing an order requires checking stock availability, reserving inventory, creating a shipment and tracking its progress until delivery.
 
-| Layer | Technologies |
-|---|---|
-| Backend | Java 21, Spring Boot, Spring Security, JPA |
-| Frontend | Angular, TypeScript, CSS |
-| Persistence | PostgreSQL, Flyway |
-| Messaging | Apache Kafka |
-| Identity | Microsoft Entra ID, OAuth 2.0, OIDC, JWT |
-| Containers | Docker, Docker Compose |
-| Orchestration | Kubernetes, Helm, Kustomize |
-| Infrastructure | Terraform, Azure AKS, AWS EKS |
-| CI/CD | GitLab CI/CD |
-| Observability | OpenTelemetry, Prometheus, Grafana, Tempo, Loki |
-| Testing | JUnit, Mockito, Testcontainers, Playwright, k6 |
-| Quality and security | Checkstyle, JaCoCo, SonarQube, Gitleaks, Trivy, OWASP |
+These processes become more complicated when inventory is insufficient, orders are cancelled, deliveries fail or individual services become temporarily unavailable.
 
-## Architecture
+EuroFlow automates this workflow while maintaining consistency across service boundaries. It also provides a centralized dashboard through which users can manage orders, monitor inventory and control shipment operations.
+
+## 2. What is the architecture?
+
+The application is divided into three independently deployable services, each responsible for a specific business domain and its own database.
 
 ~~~mermaid
 flowchart TD
-    User[User] --> Dashboard[Angular Dashboard]
-    Dashboard --> Proxy[Nginx]
-    Proxy --> Order[Order Service]
-    Proxy --> Inventory[Inventory Service]
-    Proxy --> Shipment[Shipment Service]
+    User[User] --> Dashboard[Web Dashboard]
+    Dashboard --> Order[Order Service]
+    Dashboard --> Inventory[Inventory Service]
+    Dashboard --> Shipment[Shipment Service]
     Order --> OrdersDB[(Orders)]
     Inventory --> InventoryDB[(Inventory)]
     Shipment --> ShipmentsDB[(Shipments)]
-    Order <--> Kafka[Apache Kafka]
+    Order <--> Kafka[Event Broker]
     Inventory <--> Kafka
     Shipment <--> Kafka
 ~~~
 
-See [Architecture Overview](docs/ARCHITECTURE-OVERVIEW.md).
+The backend is implemented in Java with Spring Boot, while the web application uses Angular. Services communicate asynchronously through Kafka and maintain their data in PostgreSQL.
 
-## Repository Structure
+The infrastructure is separated from the application, allowing the same services to run locally or within a cloud environment.
 
-~~~text
-backend/
-  event-contracts/
-  order-service/
-  inventory-service/
-  shipment-service/
-frontend/
-  euroflow-dashboard/
-infra/
-  helm/
-  kubernetes/
-  terraform/
-    azure/
-    aws/
-scripts/
-tests/
-docs/
-.gitlab/
-~~~
+See the [Architecture Overview](../docs/ARCHITECTURE-OVERVIEW.md) for further details.
 
-## Local Development
+## 3. What senior engineering problems are solved?
 
-### Prerequisites
+The main engineering challenge was coordinating distributed business transactions without introducing unnecessary dependencies between services.
 
-- Java 21
-- Maven
-- Node.js 24 and npm
-- Docker and Docker Compose
-- PowerShell
-- Microsoft Entra application configuration
+The implementation addresses several practical problems:
 
-### Configure the Environment
+- Maintaining consistency across independent databases through saga-based coordination and compensating transactions.
+- Preventing inconsistencies between database transactions and event publication through the transactional outbox pattern.
+- Handling duplicate messages, concurrent updates, delayed events and temporary service failures.
+- Enforcing authentication, authorization and tenant-level data isolation.
+- Investigating distributed application behaviour through traces, metrics and structured logs.
+- Establishing repeatable deployment procedures and automated quality and security checks.
 
-Copy .env.example to .env and supply the required local configuration.
+The recorded backend verification includes 596 passing tests and 87.88% aggregate line coverage. Six controlled resilience scenarios also passed.
 
-Never commit real credentials.
+The application was successfully deployed to Azure, where both public and authenticated end-to-end workflows were verified.
 
-Follow the [Docker Compose Guide](docs/DOCKER-COMPOSE.md) for the
-complete startup sequence, Kafka topic initialization and authentication
-configuration.
+## 4. How can I run or inspect the demo?
 
-### Backend Verification
+The complete application can be started locally without provisioning cloud infrastructure.
 
-~~~powershell
-mvn -B -f backend/pom.xml clean verify
-~~~
+The following documents provide the necessary instructions and verification results:
 
-### Frontend Verification
+- [Local setup and execution](../docs/DOCKER-COMPOSE.md)
+- [Azure deployment verification](../docs/AZURE-DEPLOYMENT-VERIFICATION.md)
+- [End-to-end testing](../docs/END-TO-END-TESTING.md)
+- [Performance testing results](../docs/PERFORMANCE-RESULTS.md)
+- [Resilience testing results](../docs/RESILIENCE-RESULTS.md)
 
-~~~powershell
-Set-Location frontend/euroflow-dashboard
-npm ci
-npm run typecheck
-npm run lint
-npm run test:ci
-npm run build:production
-~~~
+The temporary Azure environment was removed after successful verification to avoid ongoing infrastructure costs.
 
-### Security Verification
+## 5. Current limitations and next milestones
 
-~~~powershell
-.\scripts\validate-security-policy.ps1
-.\scripts\validate-security.ps1 -Full
-~~~
+EuroFlow has reached its initial release candidate, `v1.0.0-rc.1`.
 
-OWASP Dependency-Check additionally requires a valid NVD API key.
+Although the core business workflows have been implemented and verified, several areas require further work before production adoption:
 
-## Recorded Verification Results
+- Live AWS deployment and verification.
+- Complete remote CI/CD pipeline verification.
+- Completion of dependency vulnerability scanning following the NVD authentication issue.
+- Highly available messaging infrastructure.
+- Disaster recovery, backup restoration and extended reliability testing.
 
-| Metric | Recorded result |
-|---|---|
-| Backend automated tests | 596 passed |
-| Backend test failures | 0 |
-| Aggregate backend line coverage | 87.88% |
-| Minimum module coverage threshold | 80% |
-| Azure public E2E tests | 20 passed |
-| Azure authenticated E2E tests | 2 passed |
-| Controlled resilience scenarios | 6 passed |
-| Application image Trivy scans | 4 passed |
-| Sanitized Git history scan | 0 detected findings |
-| Azure AKS deployment | Live verified |
-| AWS EKS deployment | Not live verified |
-| Complete remote GitLab pipeline | Pending verification |
-| OWASP Dependency-Check | Blocked by NVD authentication |
+These limitations are documented in the [Production Readiness Assessment](../docs/PRODUCTION-READINESS.md) and [Release Verification](../docs/RELEASE-VERIFICATION.md).
 
-These are recorded verification results, not a guarantee that every
-gate has passed against the final release revision.
-
-## Cloud Deployment
-
-### Microsoft Azure
-
-The platform was deployed to a temporary AKS environment with ACR,
-private PostgreSQL and Kafka-backed distributed workflows.
-
-Public and authenticated system tests passed.
-
-The temporary infrastructure was subsequently destroyed.
-
-See [Azure Deployment Verification](docs/AZURE-DEPLOYMENT-VERIFICATION.md).
-
-### Amazon Web Services
-
-Terraform infrastructure and deployment automation are provided for
-EKS, ECR, RDS and supporting networking.
-
-AWS resources have not been provisioned during project verification.
-
-See:
-
-- [AWS Deployment Guide](docs/AWS-DEPLOYMENT-GUIDE.md)
-- [AWS Cost Considerations](docs/AWS-COST-CONSIDERATIONS.md)
-
-## Documentation
-
-| Subject | Reference |
-|---|---|
-| Architecture | [Overview](docs/ARCHITECTURE-OVERVIEW.md) |
-| Docker | [Compose](docs/DOCKER-COMPOSE.md) |
-| Kubernetes | [Deployment](docs/KUBERNETES.md) |
-| Helm | [Application packaging](docs/HELM.md) |
-| Terraform | [Infrastructure](docs/TERRAFORM.md) |
-| CI/CD | [GitLab pipeline](docs/GITLAB-CICD.md) |
-| CI verification | [Release verification](docs/GITLAB-RELEASE-VERIFICATION.md) |
-| Security | [DevSecOps](docs/DEVSECOPS.md) |
-| OWASP status | [Dependency verification](docs/DEPENDENCY-CHECK-STATUS.md) |
-| Quality | [Code quality](docs/CODE-QUALITY.md) |
-| E2E | [System testing](docs/END-TO-END-TESTING.md) |
-| Performance | [Results](docs/PERFORMANCE-RESULTS.md) |
-| Resilience | [Results](docs/RESILIENCE-RESULTS.md) |
-| Tracing | [Distributed tracing](docs/DISTRIBUTED-TRACING.md) |
-| Metrics | [Monitoring](docs/METRICS-MONITORING.md) |
-| Logging | [Centralized logging](docs/CENTRALIZED-LOGGING.md) |
-| Requirements | [Traceability](docs/REQUIREMENTS-TRACEABILITY.md) |
-| Readiness | [Production assessment](docs/PRODUCTION-READINESS.md) |
-
-## Project Status
-
-Engineering portfolio and cloud-native verification platform.
-
-The application has undergone local integration, security, resilience
-and live Azure deployment verification.
-
-Outstanding verification and production requirements are explicitly
-documented rather than represented as completed.
-
-## Author
-
-GitHub: armsah
+EuroFlow is a software engineering portfolio project with verified application workflows, rather than a production-certified logistics product.
