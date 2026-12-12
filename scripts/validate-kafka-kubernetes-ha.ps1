@@ -224,7 +224,11 @@ Write-Host "PASS: Three controller voters ($($VoterIds -join ','))" `
     -ForegroundColor Green
 
 $Leader = [int]$LeaderMatch.Groups[1].Value
-$FailedPod = "kafka-" + ($Leader - 1)
+$FailedPod = kubectl --context kind-euroflow-ha -n euroflow get pods -l "broker-identity=kafka-$($Leader - 1)" -o "jsonpath={.items[0].metadata.name}"
+
+if ($LASTEXITCODE -ne 0 -or -not $FailedPod) {
+    throw "Controller broker pod resolution failed."
+}
 
 Wait-FullReplication
 
