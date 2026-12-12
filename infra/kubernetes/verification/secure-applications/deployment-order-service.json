@@ -1,0 +1,262 @@
+{
+    "apiVersion":  "apps/v1",
+    "kind":  "Deployment",
+    "metadata":  {
+                     "labels":  {
+                                    "app.kubernetes.io/component":  "backend",
+                                    "app.kubernetes.io/instance":  "euroflow",
+                                    "app.kubernetes.io/managed-by":  "Helm",
+                                    "app.kubernetes.io/name":  "order-service",
+                                    "app.kubernetes.io/part-of":  "euroflow",
+                                    "app.kubernetes.io/version":  "0.1.0",
+                                    "helm.sh/chart":  "euroflow-0.1.0"
+                                },
+                     "name":  "order-service",
+                     "namespace":  "euroflow"
+                 },
+    "spec":  {
+                 "minReadySeconds":  5,
+                 "progressDeadlineSeconds":  600,
+                 "replicas":  1,
+                 "revisionHistoryLimit":  3,
+                 "selector":  {
+                                  "matchLabels":  {
+                                                      "app.kubernetes.io/instance":  "euroflow",
+                                                      "app.kubernetes.io/name":  "order-service"
+                                                  }
+                              },
+                 "strategy":  {
+                                  "rollingUpdate":  {
+                                                        "maxSurge":  1,
+                                                        "maxUnavailable":  0
+                                                    },
+                                  "type":  "RollingUpdate"
+                              },
+                 "template":  {
+                                  "metadata":  {
+                                                   "annotations":  {
+                                                                       "checksum/config":  "b51fb78aa1bde2dab27a9f1305f0fd7a1485b478c0a30286a8d6884154fb9bed"
+                                                                   },
+                                                   "labels":  {
+                                                                  "app.kubernetes.io/component":  "backend",
+                                                                  "app.kubernetes.io/instance":  "euroflow",
+                                                                  "app.kubernetes.io/name":  "order-service",
+                                                                  "app.kubernetes.io/part-of":  "euroflow"
+                                                              }
+                                               },
+                                  "spec":  {
+                                               "automountServiceAccountToken":  false,
+                                               "containers":  [
+                                                                  {
+                                                                      "env":  [
+                                                                                  {
+                                                                                      "name":  "SERVER_PORT",
+                                                                                      "value":  "8081"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_KAFKA_LISTENER_AUTH_EXCEPTION_RETRY_INTERVAL",
+                                                                                      "value":  "10s"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_PROFILES_ACTIVE",
+                                                                                      "value":  "postgres"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_AUTH_EXCEPTION_RETRY_INTERVAL",
+                                                                                      "value":  "10s"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_DATASOURCE_URL",
+                                                                                      "value":  "jdbc:postgresql://postgres:5432/euroflow_orders"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "INVENTORY_POSTGRES_DB",
+                                                                                      "value":  "euroflow_inventory"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "POSTGRES_DB",
+                                                                                      "value":  "euroflow_orders"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_MESSAGING_ENABLED",
+                                                                                      "value":  "true"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_TOPIC_REPLICATION_FACTOR",
+                                                                                      "value":  "3"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_FLYWAY_ENABLED",
+                                                                                      "value":  "false"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_BOOTSTRAP_SERVERS",
+                                                                                      "value":  "kafka-0.kafka.euroflow.svc.cluster.local:29092,kafka-1.kafka.euroflow.svc.cluster.local:29092,kafka-2.kafka.euroflow.svc.cluster.local:29092"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SHIPMENT_POSTGRES_DB",
+                                                                                      "value":  "euroflow_shipments"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_CONFIG_IMPORT",
+                                                                                      "value":  "file:/run/kafka-client/application.properties"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_LISTENER_ENABLED",
+                                                                                      "value":  "true"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "POSTGRES_HOST",
+                                                                                      "value":  "postgres"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "POSTGRES_PORT",
+                                                                                      "value":  "5432"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_JPA_HIBERNATE_DDL_AUTO",
+                                                                                      "value":  "validate"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "POSTGRES_USER",
+                                                                                      "valueFrom":  {
+                                                                                                        "secretKeyRef":  {
+                                                                                                                             "key":  "username",
+                                                                                                                             "name":  "euroflow-postgres-order-runtime"
+                                                                                                                         }
+                                                                                                    }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "POSTGRES_PASSWORD",
+                                                                                      "valueFrom":  {
+                                                                                                        "secretKeyRef":  {
+                                                                                                                             "key":  "password",
+                                                                                                                             "name":  "euroflow-postgres-order-runtime"
+                                                                                                                         }
+                                                                                                    }
+                                                                                  }
+                                                                              ],
+                                                                      "envFrom":  [
+                                                                                      {
+                                                                                          "configMapRef":  {
+                                                                                                               "name":  "euroflow-backend-config"
+                                                                                                           }
+                                                                                      },
+                                                                                      {
+                                                                                          "secretRef":  {
+                                                                                                            "name":  "euroflow-backend-secrets"
+                                                                                                        }
+                                                                                      }
+                                                                                  ],
+                                                                      "image":  "euroflow/order-service:0.1.0",
+                                                                      "imagePullPolicy":  "IfNotPresent",
+                                                                      "livenessProbe":  {
+                                                                                            "failureThreshold":  3,
+                                                                                            "httpGet":  {
+                                                                                                            "path":  "/actuator/health/liveness",
+                                                                                                            "port":  "http",
+                                                                                                            "scheme":  "HTTP"
+                                                                                                        },
+                                                                                            "periodSeconds":  15,
+                                                                                            "successThreshold":  1,
+                                                                                            "timeoutSeconds":  3
+                                                                                        },
+                                                                      "name":  "order-service",
+                                                                      "ports":  [
+                                                                                    {
+                                                                                        "containerPort":  8081,
+                                                                                        "name":  "http",
+                                                                                        "protocol":  "TCP"
+                                                                                    }
+                                                                                ],
+                                                                      "readinessProbe":  {
+                                                                                             "failureThreshold":  3,
+                                                                                             "httpGet":  {
+                                                                                                             "path":  "/actuator/health/readiness",
+                                                                                                             "port":  "http",
+                                                                                                             "scheme":  "HTTP"
+                                                                                                         },
+                                                                                             "periodSeconds":  10,
+                                                                                             "successThreshold":  1,
+                                                                                             "timeoutSeconds":  3
+                                                                                         },
+                                                                      "resources":  {
+                                                                                        "limits":  {
+                                                                                                       "cpu":  "1",
+                                                                                                       "memory":  "1Gi"
+                                                                                                   },
+                                                                                        "requests":  {
+                                                                                                         "cpu":  "250m",
+                                                                                                         "memory":  "384Mi"
+                                                                                                     }
+                                                                                    },
+                                                                      "securityContext":  {
+                                                                                              "allowPrivilegeEscalation":  false,
+                                                                                              "capabilities":  {
+                                                                                                                   "drop":  [
+                                                                                                                                "ALL"
+                                                                                                                            ]
+                                                                                                               },
+                                                                                              "readOnlyRootFilesystem":  true
+                                                                                          },
+                                                                      "startupProbe":  {
+                                                                                           "failureThreshold":  60,
+                                                                                           "httpGet":  {
+                                                                                                           "path":  "/actuator/health/liveness",
+                                                                                                           "port":  "http",
+                                                                                                           "scheme":  "HTTP"
+                                                                                                       },
+                                                                                           "periodSeconds":  5,
+                                                                                           "successThreshold":  1,
+                                                                                           "timeoutSeconds":  3
+                                                                                       },
+                                                                      "terminationMessagePath":  "/dev/termination-log",
+                                                                      "terminationMessagePolicy":  "File",
+                                                                      "volumeMounts":  [
+                                                                                           {
+                                                                                               "mountPath":  "/tmp",
+                                                                                               "name":  "temporary-storage"
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/run/kafka-client",
+                                                                                               "name":  "kafka-client-security",
+                                                                                               "readOnly":  true
+                                                                                           }
+                                                                                       ]
+                                                                  }
+                                                              ],
+                                               "dnsPolicy":  "ClusterFirst",
+                                               "enableServiceLinks":  false,
+                                               "restartPolicy":  "Always",
+                                               "schedulerName":  "default-scheduler",
+                                               "securityContext":  {
+                                                                       "fsGroup":  10001,
+                                                                       "runAsGroup":  10001,
+                                                                       "runAsNonRoot":  true,
+                                                                       "runAsUser":  10001,
+                                                                       "seccompProfile":  {
+                                                                                              "type":  "RuntimeDefault"
+                                                                                          }
+                                                                   },
+                                               "serviceAccount":  "euroflow-application",
+                                               "serviceAccountName":  "euroflow-application",
+                                               "terminationGracePeriodSeconds":  45,
+                                               "volumes":  [
+                                                               {
+                                                                   "emptyDir":  {
+                                                                                    "sizeLimit":  "128Mi"
+                                                                                },
+                                                                   "name":  "temporary-storage"
+                                                               },
+                                                               {
+                                                                   "name":  "kafka-client-security",
+                                                                   "secret":  {
+                                                                                  "defaultMode":  288,
+                                                                                  "secretName":  "euroflow-kafka-client-order-service"
+                                                                              }
+                                                               }
+                                                           ]
+                                           }
+                              }
+             }
+}

@@ -48,3 +48,32 @@ offsite recovery and cloud deployment integration require
 additional verification.
 
 No paid cloud infrastructure was provisioned.
+
+## Kubernetes backend integration
+
+All three backend services were successfully deployed
+against the independently provisioned PostgreSQL database
+and secured three-broker Kafka cluster.
+
+| Verification | Result |
+|---|---|
+| Order service readiness | PASS |
+| Inventory service readiness | PASS |
+| Shipment service readiness | PASS |
+| Dedicated PostgreSQL runtime identities | 3/3 |
+| Order consumer group | Stable, 2 members |
+| Inventory consumer group | Stable, 2 members |
+| Shipment consumer group | Stable, 1 member |
+| Kafka broker readiness | 3/3 |
+| PostgreSQL readiness | PASS |
+| Persistent volume binding | 4/4 |
+| Backend container restarts | 0 |
+
+Reusable application manifests preserve per-service
+PostgreSQL and Kafka credential references without
+embedding credential values.
+
+This verifies backend startup, database connectivity
+and authenticated Kafka consumer participation.
+A complete authenticated Kubernetes business transaction
+and production cloud deployment remain separate tests.

@@ -1,0 +1,43 @@
+{
+    "apiVersion":  "v1",
+    "data":  {
+                 "DEFERRED_BATCH_SIZE":  "20",
+                 "DEFERRED_MAX_ATTEMPTS":  "30",
+                 "DEFERRED_POLL_INTERVAL_MS":  "5000",
+                 "INVENTORY_POSTGRES_DB":  "euroflow_inventory",
+                 "INVENTORY_SERVER_ADDRESS":  "0.0.0.0",
+                 "JAVA_TOOL_OPTIONS":  "-XX:MaxRAMPercentage=65.0 -XX:+ExitOnOutOfMemoryError -Dfile.encoding=UTF-8 -Duser.timezone=UTC",
+                 "KAFKA_AUTH_EXCEPTION_RETRY_INTERVAL":  "10s",
+                 "KAFKA_BOOTSTRAP_SERVERS":  "kafka-0.kafka.euroflow.svc.cluster.local:29092,kafka-1.kafka.euroflow.svc.cluster.local:29092,kafka-2.kafka.euroflow.svc.cluster.local:29092",
+                 "KAFKA_LISTENER_ENABLED":  "true",
+                 "KAFKA_MAX_RETRIES":  "5",
+                 "KAFKA_MESSAGING_ENABLED":  "true",
+                 "KAFKA_RETRY_INTERVAL_MS":  "2000",
+                 "KAFKA_TOPIC_PARTITIONS":  "3",
+                 "KAFKA_TOPIC_REPLICATION_FACTOR":  "3",
+                 "MANAGEMENT_ENDPOINT_HEALTH_PROBES_ENABLED":  "true",
+                 "OUTBOX_BATCH_SIZE":  "20",
+                 "OUTBOX_MAX_ATTEMPTS":  "10",
+                 "OUTBOX_POLL_INTERVAL_MS":  "2000",
+                 "OUTBOX_SCHEDULING_ENABLED":  "true",
+                 "POSTGRES_DB":  "euroflow_orders",
+                 "POSTGRES_HOST":  "postgres",
+                 "POSTGRES_PORT":  "5432",
+                 "SERVER_ADDRESS":  "0.0.0.0",
+                 "SHIPMENT_POSTGRES_DB":  "euroflow_shipments",
+                 "SHIPMENT_SERVER_ADDRESS":  "0.0.0.0",
+                 "SPRING_PROFILES_ACTIVE":  "postgres"
+             },
+    "kind":  "ConfigMap",
+    "metadata":  {
+                     "labels":  {
+                                    "app.kubernetes.io/instance":  "euroflow",
+                                    "app.kubernetes.io/managed-by":  "Helm",
+                                    "app.kubernetes.io/part-of":  "euroflow",
+                                    "app.kubernetes.io/version":  "0.1.0",
+                                    "helm.sh/chart":  "euroflow-0.1.0"
+                                },
+                     "name":  "euroflow-backend-config",
+                     "namespace":  "euroflow"
+                 }
+}
