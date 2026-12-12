@@ -26,7 +26,7 @@
         <java.version>21</java.version>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <argLine></argLine>
-        <quality.config.directory>${maven.multiModuleProjectDirectory}/backend/config</quality.config.directory>
+        <quality.config.directory>${maven.multiModuleProjectDirectory}/config</quality.config.directory>
     </properties>
 
     <build>
