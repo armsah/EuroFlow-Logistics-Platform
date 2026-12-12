@@ -34,9 +34,6 @@
                               },
                  "template":  {
                                   "metadata":  {
-                                                   "annotations":  {
-                                                                       "checksum/config":  "b51fb78aa1bde2dab27a9f1305f0fd7a1485b478c0a30286a8d6884154fb9bed"
-                                                                   },
                                                    "labels":  {
                                                                   "app.kubernetes.io/component":  "backend",
                                                                   "app.kubernetes.io/instance":  "euroflow",
@@ -64,10 +61,6 @@
                                                                                   {
                                                                                       "name":  "KAFKA_AUTH_EXCEPTION_RETRY_INTERVAL",
                                                                                       "value":  "10s"
-                                                                                  },
-                                                                                  {
-                                                                                      "name":  "SPRING_DATASOURCE_URL",
-                                                                                      "value":  "jdbc:postgresql://postgres:5432/euroflow_shipments"
                                                                                   },
                                                                                   {
                                                                                       "name":  "INVENTORY_POSTGRES_DB",
@@ -134,6 +127,10 @@
                                                                                                                              "name":  "euroflow-postgres-shipment-runtime"
                                                                                                                          }
                                                                                                     }
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "SPRING_DATASOURCE_URL",
+                                                                                      "value":  "jdbc:postgresql://postgres:5432/euroflow_shipments?sslmode=verify-full\u0026sslrootcert=/run/postgres-client-ca/ca.crt"
                                                                                   }
                                                                               ],
                                                                       "envFrom":  [
@@ -221,6 +218,11 @@
                                                                                                "mountPath":  "/run/kafka-client",
                                                                                                "name":  "kafka-client-security",
                                                                                                "readOnly":  true
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/run/postgres-client-ca",
+                                                                                               "name":  "postgres-client-ca",
+                                                                                               "readOnly":  true
                                                                                            }
                                                                                        ]
                                                                   }
@@ -253,6 +255,13 @@
                                                                    "secret":  {
                                                                                   "defaultMode":  288,
                                                                                   "secretName":  "euroflow-kafka-client-shipment-service"
+                                                                              }
+                                                               },
+                                                               {
+                                                                   "name":  "postgres-client-ca",
+                                                                   "secret":  {
+                                                                                  "defaultMode":  292,
+                                                                                  "secretName":  "euroflow-postgres-client-ca"
                                                                               }
                                                                }
                                                            ]
