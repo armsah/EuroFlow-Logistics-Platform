@@ -24,7 +24,7 @@ sonarqube:quality:
     - test -s backend/order-service/target/site/jacoco/jacoco.xml
     - test -s backend/inventory-service/target/site/jacoco/jacoco.xml
     - test -s backend/shipment-service/target/site/jacoco/jacoco.xml
-    - test -n "$(find frontend/euroflow-dashboard/coverage -name lcov.info -size +0c -print -quit)"
+    - bash -ec 'shopt -s globstar nullglob; for report in frontend/euroflow-dashboard/coverage/**/lcov.info; do if test -s "$report"; then exit 0; fi; done; echo "Missing non-empty LCOV report" >&2; exit 1'
     - sonar-scanner -Dsonar.qualitygate.wait=true
   artifacts:
     when: always

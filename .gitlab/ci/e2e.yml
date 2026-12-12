@@ -21,7 +21,18 @@ e2e:system:
     - cd frontend/euroflow-dashboard
     - npm ci --prefer-offline --no-audit --no-fund
     - npx playwright install --with-deps chromium
-    - npm run test:e2e -- --project=chromium
+    - |
+      set -e
+      export E2E_UPSTREAM_URL="$E2E_BASE_URL"
+      export E2E_BASE_URL="http://localhost:4200"
+
+      node e2e/support/ci-loopback-proxy.cjs &
+      PROXY_PID=$!
+      trap 'kill "$PROXY_PID" 2>/dev/null || true' EXIT
+
+      node -e "async function ready(){for(let i=0;i<30;i++){try{const r=await fetch('http://127.0.0.1:4200/auth-config.json');if(r.ok){console.log('CI proxy ready');return}}catch{}await new Promise(r=>setTimeout(r,1000))}process.exit(1)}ready()"
+
+      npm run test:e2e -- --project=chromium
   artifacts:
     when: always
     expire_in: 7 days
