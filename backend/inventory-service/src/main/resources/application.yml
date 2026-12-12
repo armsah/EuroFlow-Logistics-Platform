@@ -66,6 +66,7 @@ spring:
         isolation.level: read_committed
 
     listener:
+      auth-exception-retry-interval: ${KAFKA_AUTH_EXCEPTION_RETRY_INTERVAL:10s}
       ack-mode: record
       auto-startup: ${KAFKA_LISTENER_ENABLED:false}
       missing-topics-fatal: true

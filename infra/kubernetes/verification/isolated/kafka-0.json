@@ -1,0 +1,256 @@
+{
+    "spec":  {
+                 "selector":  {
+                                  "matchLabels":  {
+                                                      "app":  "kafka",
+                                                      "broker-identity":  "kafka-0"
+                                                  }
+                              },
+                 "replicas":  1,
+                 "template":  {
+                                  "metadata":  {
+                                                   "labels":  {
+                                                                  "app":  "kafka",
+                                                                  "broker-identity":  "kafka-0"
+                                                              }
+                                               },
+                                  "spec":  {
+                                               "affinity":  {
+                                                                "podAntiAffinity":  {
+                                                                                        "requiredDuringSchedulingIgnoredDuringExecution":  [
+                                                                                                                                               {
+                                                                                                                                                   "labelSelector":  {
+                                                                                                                                                                         "matchLabels":  {
+                                                                                                                                                                                             "app":  "kafka"
+                                                                                                                                                                                         }
+                                                                                                                                                                     },
+                                                                                                                                                   "topologyKey":  "kubernetes.io/hostname"
+                                                                                                                                               }
+                                                                                                                                           ]
+                                                                                    }
+                                                            },
+                                               "automountServiceAccountToken":  false,
+                                               "containers":  [
+                                                                  {
+                                                                      "command":  [
+                                                                                      "/bin/bash",
+                                                                                      "/run/kafka-startup/start-kubernetes-broker.sh"
+                                                                                  ],
+                                                                      "env":  [
+                                                                                  {
+                                                                                      "name":  "CLUSTER_ID",
+                                                                                      "value":  "Q2x1c3RlckV1cm9GbG93MQ"
+                                                                                  },
+                                                                                  {
+                                                                                      "name":  "KAFKA_HEAP_OPTS",
+                                                                                      "value":  "-Xms256m -Xmx512m"
+                                                                                  },
+                                                                                  {
+                                                                                      "value":  "0",
+                                                                                      "name":  "EUROFLOW_BROKER_ORDINAL"
+                                                                                  },
+                                                                                  {
+                                                                                      "value":  "true",
+                                                                                      "name":  "EUROFLOW_REQUIRE_EXISTING_STORAGE"
+                                                                                  }
+                                                                              ],
+                                                                      "image":  "apache/kafka:4.1.1",
+                                                                      "imagePullPolicy":  "IfNotPresent",
+                                                                      "name":  "kafka",
+                                                                      "ports":  [
+                                                                                    {
+                                                                                        "containerPort":  29092,
+                                                                                        "protocol":  "TCP"
+                                                                                    },
+                                                                                    {
+                                                                                        "containerPort":  29093,
+                                                                                        "protocol":  "TCP"
+                                                                                    }
+                                                                                ],
+                                                                      "readinessProbe":  {
+                                                                                             "failureThreshold":  3,
+                                                                                             "initialDelaySeconds":  15,
+                                                                                             "periodSeconds":  10,
+                                                                                             "successThreshold":  1,
+                                                                                             "tcpSocket":  {
+                                                                                                               "port":  29092
+                                                                                                           },
+                                                                                             "timeoutSeconds":  1
+                                                                                         },
+                                                                      "resources":  {
+                                                                                        "limits":  {
+                                                                                                       "cpu":  "1",
+                                                                                                       "memory":  "1536Mi"
+                                                                                                   },
+                                                                                        "requests":  {
+                                                                                                         "cpu":  "250m",
+                                                                                                         "memory":  "768Mi"
+                                                                                                     }
+                                                                                    },
+                                                                      "securityContext":  {
+                                                                                              "allowPrivilegeEscalation":  false,
+                                                                                              "capabilities":  {
+                                                                                                                   "drop":  [
+                                                                                                                                "ALL"
+                                                                                                                            ]
+                                                                                                               },
+                                                                                              "readOnlyRootFilesystem":  true
+                                                                                          },
+                                                                      "terminationMessagePath":  "/dev/termination-log",
+                                                                      "terminationMessagePolicy":  "File",
+                                                                      "volumeMounts":  [
+                                                                                           {
+                                                                                               "mountPath":  "/run/kafka-security",
+                                                                                               "name":  "kafka-security",
+                                                                                               "readOnly":  true
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/run/kafka-startup",
+                                                                                               "name":  "kafka-startup",
+                                                                                               "readOnly":  true
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/var/lib/kafka/data",
+                                                                                               "name":  "data"
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/tmp",
+                                                                                               "name":  "tmp"
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/opt/kafka/config",
+                                                                                               "name":  "kafka-config"
+                                                                                           },
+                                                                                           {
+                                                                                               "mountPath":  "/opt/kafka/logs",
+                                                                                               "name":  "kafka-logs"
+                                                                                           }
+                                                                                       ]
+                                                                  }
+                                                              ],
+                                               "dnsPolicy":  "ClusterFirst",
+                                               "initContainers":  [
+                                                                      {
+                                                                          "command":  [
+                                                                                          "/bin/sh",
+                                                                                          "-ec",
+                                                                                          "cp -R /opt/kafka/config/. /work/config/"
+                                                                                      ],
+                                                                          "image":  "apache/kafka:4.1.1",
+                                                                          "imagePullPolicy":  "IfNotPresent",
+                                                                          "name":  "initialize-kafka-config",
+                                                                          "resources":  {
+                                                                                            "limits":  {
+                                                                                                           "cpu":  "250m",
+                                                                                                           "memory":  "128Mi"
+                                                                                                       },
+                                                                                            "requests":  {
+                                                                                                             "cpu":  "50m",
+                                                                                                             "memory":  "64Mi"
+                                                                                                         }
+                                                                                        },
+                                                                          "securityContext":  {
+                                                                                                  "allowPrivilegeEscalation":  false,
+                                                                                                  "capabilities":  {
+                                                                                                                       "drop":  [
+                                                                                                                                    "ALL"
+                                                                                                                                ]
+                                                                                                                   },
+                                                                                                  "readOnlyRootFilesystem":  true
+                                                                                              },
+                                                                          "terminationMessagePath":  "/dev/termination-log",
+                                                                          "terminationMessagePolicy":  "File",
+                                                                          "volumeMounts":  [
+                                                                                               {
+                                                                                                   "mountPath":  "/work/config",
+                                                                                                   "name":  "kafka-config"
+                                                                                               }
+                                                                                           ]
+                                                                      }
+                                                                  ],
+                                               "restartPolicy":  "Always",
+                                               "schedulerName":  "default-scheduler",
+                                               "securityContext":  {
+                                                                       "fsGroup":  1000,
+                                                                       "runAsGroup":  1000,
+                                                                       "runAsNonRoot":  true,
+                                                                       "runAsUser":  1000,
+                                                                       "seccompProfile":  {
+                                                                                              "type":  "RuntimeDefault"
+                                                                                          }
+                                                                   },
+                                               "terminationGracePeriodSeconds":  60,
+                                               "volumes":  [
+                                                               {
+                                                                   "configMap":  {
+                                                                                     "defaultMode":  365,
+                                                                                     "name":  "euroflow-kafka-startup"
+                                                                                 },
+                                                                   "name":  "kafka-startup"
+                                                               },
+                                                               {
+                                                                   "emptyDir":  {
+                                                                                    "sizeLimit":  "256Mi"
+                                                                                },
+                                                                   "name":  "tmp"
+                                                               },
+                                                               {
+                                                                   "emptyDir":  {
+                                                                                    "sizeLimit":  "32Mi"
+                                                                                },
+                                                                   "name":  "kafka-config"
+                                                               },
+                                                               {
+                                                                   "emptyDir":  {
+                                                                                    "sizeLimit":  "256Mi"
+                                                                                },
+                                                                   "name":  "kafka-logs"
+                                                               },
+                                                               {
+                                                                   "secret":  {
+                                                                                  "secretName":  "euroflow-kafka-runtime-0",
+                                                                                  "items":  [
+                                                                                                {
+                                                                                                    "key":  "broker.p12",
+                                                                                                    "path":  "0/broker.p12"
+                                                                                                },
+                                                                                                {
+                                                                                                    "key":  "truststore.p12",
+                                                                                                    "path":  "0/truststore.p12"
+                                                                                                },
+                                                                                                {
+                                                                                                    "key":  "store-password",
+                                                                                                    "path":  "0/store-password"
+                                                                                                },
+                                                                                                {
+                                                                                                    "key":  "broker-jaas",
+                                                                                                    "path":  "0/broker-jaas"
+                                                                                                }
+                                                                                            ],
+                                                                                  "defaultMode":  288
+                                                                              },
+                                                                   "name":  "kafka-security"
+                                                               },
+                                                               {
+                                                                   "persistentVolumeClaim":  {
+                                                                                                 "claimName":  "data-kafka-0"
+                                                                                             },
+                                                                   "name":  "data"
+                                                               }
+                                                           ],
+                                               "hostname":  "kafka-0",
+                                               "subdomain":  "kafka"
+                                           }
+                              },
+                 "revisionHistoryLimit":  2,
+                 "strategy":  {
+                                  "type":  "Recreate"
+                              }
+             },
+    "metadata":  {
+                     "namespace":  "euroflow",
+                     "name":  "euroflow-broker-0"
+                 },
+    "apiVersion":  "apps/v1",
+    "kind":  "Deployment"
+}

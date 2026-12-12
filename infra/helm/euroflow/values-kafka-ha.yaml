@@ -1,0 +1,9 @@
+kafkaSecurity:
+  enabled: true
+  secretPrefix: euroflow-kafka-client
+
+backend:
+  config:
+    KAFKA_BOOTSTRAP_SERVERS: kafka-0.kafka.euroflow.svc.cluster.local:29092,kafka-1.kafka.euroflow.svc.cluster.local:29092,kafka-2.kafka.euroflow.svc.cluster.local:29092
+    KAFKA_TOPIC_REPLICATION_FACTOR: "3"
+    KAFKA_AUTH_EXCEPTION_RETRY_INTERVAL: "10s"

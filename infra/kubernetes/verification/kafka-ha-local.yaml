@@ -1,0 +1,255 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka
+  namespace: euroflow
+spec:
+  clusterIP: None
+  publishNotReadyAddresses: true
+  selector:
+    app: kafka
+  ports:
+    - name: broker
+      port: 29092
+      targetPort: 29092
+    - name: controller
+      port: 29093
+      targetPort: 29093
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: kafka
+  namespace: euroflow
+spec:
+  serviceName: kafka
+  podManagementPolicy: Parallel
+  replicas: 3
+  selector:
+    matchLabels:
+      app: kafka
+  template:
+    metadata:
+      labels:
+        app: kafka
+    spec:
+      automountServiceAccountToken: false
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: kafka
+              topologyKey: kubernetes.io/hostname
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: initialize-kafka-config
+          image: apache/kafka:4.1.1
+          command:
+            - /bin/sh
+            - -ec
+            - cp -R /opt/kafka/config/. /work/config/
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          volumeMounts:
+            - name: kafka-config
+              mountPath: /work/config
+      containers:
+        - name: kafka
+          image: apache/kafka:4.1.1
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          ports:
+            - containerPort: 29092
+            - containerPort: 29093
+          command:
+            - /bin/bash
+            - /run/kafka-startup/start-kubernetes-broker.sh
+          env:
+            - name: CLUSTER_ID
+              value: Q2x1c3RlckV1cm9GbG93MQ
+            - name: KAFKA_PROCESS_ROLES
+              value: broker,controller
+            - name: KAFKA_LISTENERS
+              value: INTERNAL://:29092,CONTROLLER://:29093
+            - name: KAFKA_LISTENER_SECURITY_PROTOCOL_MAP
+              value: INTERNAL:SASL_SSL,CONTROLLER:SSL
+            - name: KAFKA_CONTROLLER_LISTENER_NAMES
+              value: CONTROLLER
+            - name: KAFKA_INTER_BROKER_LISTENER_NAME
+              value: INTERNAL
+            - name: KAFKA_CONTROLLER_QUORUM_VOTERS
+              value: 1@kafka-0.kafka.euroflow.svc.cluster.local:29093,2@kafka-1.kafka.euroflow.svc.cluster.local:29093,3@kafka-2.kafka.euroflow.svc.cluster.local:29093
+            - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
+              value: "3"
+            - name: KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR
+              value: "3"
+            - name: KAFKA_TRANSACTION_STATE_LOG_MIN_ISR
+              value: "2"
+            - name: KAFKA_AUTO_CREATE_TOPICS_ENABLE
+              value: "false"
+            - name: KAFKA_NUM_PARTITIONS
+              value: "3"
+            - name: KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS
+              value: "0"
+            - name: KAFKA_LOG_DIRS
+              value: /var/lib/kafka/data/logs
+            - name: KAFKA_DEFAULT_REPLICATION_FACTOR
+              value: "3"
+            - name: KAFKA_MIN_INSYNC_REPLICAS
+              value: "2"
+            - name: KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE
+              value: "false"
+            - name: KAFKA_SASL_ENABLED_MECHANISMS
+              value: SCRAM-SHA-512
+            - name: KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL
+              value: SCRAM-SHA-512
+            - name: KAFKA_SSL_KEYSTORE_TYPE
+              value: PKCS12
+            - name: KAFKA_SSL_TRUSTSTORE_TYPE
+              value: PKCS12
+            - name: KAFKA_SSL_TRUSTSTORE_LOCATION
+              value: /run/kafka-security/truststore.p12
+            - name: KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM
+              value: https
+            - name: KAFKA_SSL_CLIENT_AUTH
+              value: none
+            - name: KAFKA_LISTENER_NAME_CONTROLLER_SSL_CLIENT_AUTH
+              value: required
+            - name: KAFKA_SSL_ENABLED_PROTOCOLS
+              value: TLSv1.2,TLSv1.3
+            - name: KAFKA_AUTHORIZER_CLASS_NAME
+              value: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+            - name: KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND
+              value: "false"
+            - name: KAFKA_SUPER_USERS
+              value: "User:kafka-broker;User:kafka-admin;User:CN=kafka-0,O=EuroFlow;User:CN=kafka-1,O=EuroFlow;User:CN=kafka-2,O=EuroFlow"
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xms256m -Xmx512m"
+          resources:
+            requests:
+              cpu: 250m
+              memory: 768Mi
+            limits:
+              cpu: "1"
+              memory: 1536Mi
+          readinessProbe:
+            tcpSocket:
+              port: 29092
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: kafka-security
+              mountPath: /run/kafka-security
+              readOnly: true
+            - name: kafka-startup
+              mountPath: /run/kafka-startup
+              readOnly: true
+            - name: data
+              mountPath: /var/lib/kafka/data
+            - name: tmp
+              mountPath: /tmp
+            - name: kafka-config
+              mountPath: /opt/kafka/config
+            - name: kafka-logs
+              mountPath: /opt/kafka/logs
+      volumes:
+        - name: kafka-security
+          projected:
+            defaultMode: 288
+            sources:
+              - secret:
+                  name: euroflow-kafka-broker-0
+                  items:
+                    - key: broker.p12
+                      path: 0/broker.p12
+                    - key: truststore.p12
+                      path: 0/truststore.p12
+                    - key: store-password
+                      path: 0/store-password
+                    - key: broker-jaas
+                      path: 0/broker-jaas
+                    - key: scram-bootstrap
+                      path: 0/scram-bootstrap
+              - secret:
+                  name: euroflow-kafka-broker-1
+                  items:
+                    - key: broker.p12
+                      path: 1/broker.p12
+                    - key: truststore.p12
+                      path: 1/truststore.p12
+                    - key: store-password
+                      path: 1/store-password
+                    - key: broker-jaas
+                      path: 1/broker-jaas
+                    - key: scram-bootstrap
+                      path: 1/scram-bootstrap
+              - secret:
+                  name: euroflow-kafka-broker-2
+                  items:
+                    - key: broker.p12
+                      path: 2/broker.p12
+                    - key: truststore.p12
+                      path: 2/truststore.p12
+                    - key: store-password
+                      path: 2/store-password
+                    - key: broker-jaas
+                      path: 2/broker-jaas
+                    - key: scram-bootstrap
+                      path: 2/scram-bootstrap
+        - name: kafka-startup
+          configMap:
+            name: euroflow-kafka-startup
+            defaultMode: 365
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: kafka-config
+          emptyDir:
+            sizeLimit: 32Mi
+        - name: kafka-logs
+          emptyDir:
+            sizeLimit: 256Mi
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        storageClassName: standard
+        resources:
+          requests:
+            storage: 2Gi
+
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: kafka
+  namespace: euroflow
+spec:
+  minAvailable: 2
+  selector:
+    matchLabels:
+      app: kafka

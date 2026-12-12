@@ -124,3 +124,7 @@ limitRange:
 nodeSelector: {}
 tolerations: []
 affinity: {}
+
+kafkaSecurity:
+  enabled: false
+  secretPrefix: euroflow-kafka-client
