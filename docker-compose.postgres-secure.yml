@@ -1,0 +1,25 @@
+x-postgres-runtime: &postgres-runtime
+  POSTGRES_USER: ""
+  POSTGRES_PASSWORD: ""
+  SPRING_FLYWAY_ENABLED: "false"
+  SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+  SPRING_CONFIG_IMPORT: "file:/run/kafka-client/application.properties,configtree:/run/postgres-client/"
+
+services:
+  order-service:
+    environment:
+      <<: *postgres-runtime
+    volumes:
+      - "${EUROFLOW_POSTGRES_SECRETS:?Required}/order-service:/run/postgres-client:ro"
+
+  inventory-service:
+    environment:
+      <<: *postgres-runtime
+    volumes:
+      - "${EUROFLOW_POSTGRES_SECRETS:?Required}/inventory-service:/run/postgres-client:ro"
+
+  shipment-service:
+    environment:
+      <<: *postgres-runtime
+    volumes:
+      - "${EUROFLOW_POSTGRES_SECRETS:?Required}/shipment-service:/run/postgres-client:ro"
