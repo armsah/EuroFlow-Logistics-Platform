@@ -1,4 +1,21 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
-    <!-- No vulnerability suppressions are currently approved. -->
+    <!-- Only individually reviewed and narrowly scoped false-positive suppressions are permitted. -->
+    <suppress>
+        <notes><![CDATA[
+            CVE-2026-54285 affects OpenTelemetry JavaScript
+            @opentelemetry/core before 2.8.0.
+
+            This suppression applies only to OpenTelemetry Java Maven artifacts
+            under io.opentelemetry at version 1.62.0.
+
+            Different ecosystem and implementation.
+            False-positive CPE association.
+
+            Reference: GHSA-8988-4f7v-96qf
+            Reviewed: 2026-12-12
+        ]]></notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-[a-zA-Z0-9._-]+@1\.62\.0$</packageUrl>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
 </suppressions>
