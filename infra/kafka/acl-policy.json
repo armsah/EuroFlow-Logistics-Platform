@@ -1,0 +1,38 @@
+{
+    "inventory-service":  {
+                              "Write":  [
+                                            "euroflow.inventory.reserved.v1",
+                                            "euroflow.inventory.rejected.v1",
+                                            "euroflow.inventory.released.v1"
+                                        ],
+                              "Read":  [
+                                           "euroflow.order.created.v1",
+                                           "euroflow.inventory.release-requested.v1",
+                                           "euroflow.shipment.status-changed.v1"
+                                       ]
+                          },
+    "shipment-service":  {
+                             "Write":  [
+                                           "euroflow.shipment.created.v1",
+                                           "euroflow.shipment.status-changed.v1",
+                                           "euroflow.shipment.creation-failed.v1"
+                                       ],
+                             "Read":  [
+                                          "euroflow.inventory.reserved.v1"
+                                      ]
+                         },
+    "order-service":  {
+                          "Write":  [
+                                        "euroflow.order.created.v1",
+                                        "euroflow.inventory.release-requested.v1"
+                                    ],
+                          "Read":  [
+                                       "euroflow.inventory.reserved.v1",
+                                       "euroflow.inventory.rejected.v1",
+                                       "euroflow.inventory.released.v1",
+                                       "euroflow.shipment.created.v1",
+                                       "euroflow.shipment.status-changed.v1",
+                                       "euroflow.shipment.creation-failed.v1"
+                                   ]
+                      }
+}

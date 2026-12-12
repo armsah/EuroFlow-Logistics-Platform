@@ -1,0 +1,123 @@
+name: euroflow-kafka-ha
+
+x-kafka-environment: &kafka-environment
+  CLUSTER_ID: Q2x1c3RlckV1cm9GbG93MQ
+  KAFKA_PROCESS_ROLES: broker,controller
+  KAFKA_LISTENERS: INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:SASL_SSL,CONTROLLER:SSL
+  KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:29093,2@kafka-2:29093,3@kafka-3:29093
+  KAFKA_SASL_ENABLED_MECHANISMS: SCRAM-SHA-512
+  KAFKA_SASL_MECHANISM_INTER_BROKER_PROTOCOL: SCRAM-SHA-512
+  KAFKA_SSL_KEYSTORE_LOCATION: /run/kafka-security/broker.p12
+  KAFKA_SSL_KEYSTORE_TYPE: PKCS12
+  KAFKA_SSL_TRUSTSTORE_LOCATION: /run/kafka-security/truststore.p12
+  KAFKA_SSL_TRUSTSTORE_TYPE: PKCS12
+  KAFKA_SSL_ENDPOINT_IDENTIFICATION_ALGORITHM: https
+  KAFKA_SSL_CLIENT_AUTH: none
+  KAFKA_LISTENER_NAME_CONTROLLER_SSL_CLIENT_AUTH: required
+  KAFKA_SSL_ENABLED_PROTOCOLS: TLSv1.2,TLSv1.3
+  KAFKA_AUTHORIZER_CLASS_NAME: org.apache.kafka.metadata.authorizer.StandardAuthorizer
+  KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND: "false"
+  KAFKA_SUPER_USERS: "User:kafka-broker;User:kafka-admin;User:CN=kafka-1,O=EuroFlow;User:CN=kafka-2,O=EuroFlow;User:CN=kafka-3,O=EuroFlow"
+  KAFKA_LOG_DIRS: /var/lib/kafka/data
+  KAFKA_NUM_PARTITIONS: "3"
+  KAFKA_DEFAULT_REPLICATION_FACTOR: "3"
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "3"
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "3"
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "2"
+  KAFKA_MIN_INSYNC_REPLICAS: "2"
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+  KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+  KAFKA_LOG_RETENTION_HOURS: "168"
+  KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+
+x-kafka-defaults: &kafka-defaults
+  image: apache/kafka:4.1.1
+  restart: unless-stopped
+  mem_limit: 1536m
+  cpus: 1.5
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  stop_grace_period: 60s
+  networks:
+    - kafka-ha
+  entrypoint:
+    - /bin/bash
+    - -ec
+    - |
+      export KAFKA_SSL_KEYSTORE_PASSWORD="$$(sed -n 's/^ssl.keystore.password=//p' /run/kafka-security/broker-secrets.properties)"
+      export KAFKA_SSL_KEY_PASSWORD="$$(sed -n 's/^ssl.key.password=//p' /run/kafka-security/broker-secrets.properties)"
+      export KAFKA_SSL_TRUSTSTORE_PASSWORD="$$(sed -n 's/^ssl.truststore.password=//p' /run/kafka-security/broker-secrets.properties)"
+      export KAFKA_LISTENER_NAME_INTERNAL_SCRAM___SHA___512_SASL_JAAS_CONFIG="$$(sed -n 's/^listener.name.internal.scram-sha-512.sasl.jaas.config=//p' /run/kafka-security/broker-secrets.properties)"
+      exec /etc/kafka/docker/run
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:29092 --command-config /run/kafka-security/kafka-admin.properties --list > /dev/null 2>&1
+    interval: 15s
+    timeout: 10s
+    retries: 12
+    start_period: 60s
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  kafka-1:
+    <<: *kafka-defaults
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: "1"
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-1:29092
+    networks:
+      kafka-ha:
+        ipv4_address: 172.26.0.21
+    volumes:
+      - kafka-1-data:/var/lib/kafka/data
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/kafka-1:/run/kafka-security:ro
+
+  kafka-2:
+    <<: *kafka-defaults
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: "2"
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-2:29092
+    networks:
+      kafka-ha:
+        ipv4_address: 172.26.0.22
+    volumes:
+      - kafka-2-data:/var/lib/kafka/data
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/kafka-2:/run/kafka-security:ro
+
+  kafka-3:
+    <<: *kafka-defaults
+    environment:
+      <<: *kafka-environment
+      KAFKA_NODE_ID: "3"
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka-3:29092
+    networks:
+      kafka-ha:
+        ipv4_address: 172.26.0.23
+    volumes:
+      - kafka-3-data:/var/lib/kafka/data
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/kafka-3:/run/kafka-security:ro
+
+volumes:
+  kafka-1-data:
+  kafka-2-data:
+  kafka-3-data:
+
+networks:
+  kafka-ha:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.26.0.0/16

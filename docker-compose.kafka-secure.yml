@@ -1,0 +1,51 @@
+x-secured-kafka-environment: &secured-kafka-environment
+  KAFKA_BOOTSTRAP_SERVERS: kafka-1:29092,kafka-2:29092,kafka-3:29092
+  KAFKA_TOPIC_REPLICATION_FACTOR: "3"
+  SPRING_KAFKA_LISTENER_AUTH_EXCEPTION_RETRY_INTERVAL: "10s"
+  SPRING_CONFIG_IMPORT: file:/run/kafka-client/application.properties
+  JDK_JAVA_OPTIONS: "-Djava.security.properties=/run/java-security/dns-security.properties"
+
+services:
+  order-service:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *secured-kafka-environment
+    volumes:
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/applications/order-service:/run/kafka-client:ro
+      - ./infra/java/dns-security.properties:/run/java-security/dns-security.properties:ro
+    networks:
+      - euroflow-network
+      - kafka-ha
+
+  inventory-service:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *secured-kafka-environment
+    volumes:
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/applications/inventory-service:/run/kafka-client:ro
+      - ./infra/java/dns-security.properties:/run/java-security/dns-security.properties:ro
+    networks:
+      - euroflow-network
+      - kafka-ha
+
+  shipment-service:
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *secured-kafka-environment
+    volumes:
+      - ${EUROFLOW_KAFKA_SECRETS:?Required}/applications/shipment-service:/run/kafka-client:ro
+      - ./infra/java/dns-security.properties:/run/java-security/dns-security.properties:ro
+    networks:
+      - euroflow-network
+      - kafka-ha
+
+networks:
+  kafka-ha:
+    external: true
+    name: euroflow-kafka-ha_kafka-ha
