@@ -1,4 +1,6 @@
 e2e:system:
+  tags:
+    - euroflow-local
   stage: scan
   image: node:24-bookworm
   variables:

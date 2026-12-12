@@ -1,4 +1,6 @@
 performance:load:
+  tags:
+    - euroflow-local
   stage: scan
   image:
     name: grafana/k6:1.5.0

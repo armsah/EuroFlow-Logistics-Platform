@@ -1,4 +1,6 @@
 sonarqube:quality:
+  tags:
+    - euroflow-local
   stage: scan
   image:
     name: sonarsource/sonar-scanner-cli:latest
