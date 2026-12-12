@@ -69,7 +69,7 @@ foreach ($Service in @("order","inventory","shipment")) {
     $Environment = @(
         @{
             name = "FLYWAY_URL"
-            value = "jdbc:postgresql://postgres:5432/$Database"
+            value = "jdbc:postgresql://postgres:5432/${Database}?sslmode=verify-full&sslrootcert=/run/postgres-client-ca/ca.crt"
         },
         @{
             name = "FLYWAY_USER"
@@ -142,6 +142,11 @@ foreach ($Service in @("order","inventory","shipment")) {
                             }
                             volumeMounts = @(
                                 @{
+                                    name = "postgres-client-ca"
+                                    mountPath = "/run/postgres-client-ca"
+                                    readOnly = $true
+                                },
+                                @{
                                     name = "migrations"
                                     mountPath = "/flyway/sql"
                                     readOnly = $true
@@ -150,6 +155,13 @@ foreach ($Service in @("order","inventory","shipment")) {
                         }
                     )
                     volumes = @(
+                        @{
+                            name = "postgres-client-ca"
+                            secret = @{
+                                secretName = "euroflow-postgres-client-ca"
+                                defaultMode = 292
+                            }
+                        },
                         @{
                             name = "migrations"
                             configMap = @{
