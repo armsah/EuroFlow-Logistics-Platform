@@ -1,17 +1,41 @@
 param(
-    [string]$Context = "kind-euroflow-ha"
+    [string]$Context = ""
 )
+
+
+if ([string]::IsNullOrWhiteSpace($Context)) {
+    $Context = $env:EUROFLOW_KUBE_CONTEXT
+}
+
+if ([string]::IsNullOrWhiteSpace($Context)) {
+    $Context = "kind-euroflow-ha"
+}
+
+$EuroFlowContext = $Context
+
+if ($EuroFlowContext -notin @(
+    "kind-euroflow-ha",
+    "kind-euroflow-ha-fresh"
+)) {
+    throw "Unsupported local verification context."
+}
+
+$EuroFlowSecretDirectory = "EuroFlow\kubernetes-kafka-ha-secrets"
+
+if ($EuroFlowContext -eq "kind-euroflow-ha-fresh") {
+    $EuroFlowSecretDirectory = "EuroFlow\kubernetes-kafka-ha-fresh-secrets"
+}
 
 $ErrorActionPreference = "Stop"
 
-if ($Context -ne "kind-euroflow-ha") {
+if ($Context -ne $EuroFlowContext) {
     throw "This provisioning script currently supports only the isolated local verification cluster."
 }
 
 $Utf8 = [System.Text.UTF8Encoding]::new($false)
 
 $Secrets = Join-Path $env:LOCALAPPDATA `
-    "EuroFlow\kubernetes-kafka-ha-secrets"
+    $EuroFlowSecretDirectory
 
 function Assert-Success {
     param([string]$Operation)
