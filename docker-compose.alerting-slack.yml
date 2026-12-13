@@ -1,0 +1,11 @@
+services:
+  alertmanager:
+    volumes:
+      - type: bind
+        source: ./observability/alertmanager/alertmanager-slack.yml
+        target: /etc/alertmanager/alertmanager.yml
+        read_only: true
+      - type: bind
+        source: ${EUROFLOW_ALERTING_SECRETS:?Alerting secret directory required}
+        target: /run/euroflow-alerting
+        read_only: true
