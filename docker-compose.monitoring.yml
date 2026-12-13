@@ -22,8 +22,7 @@ services:
       - --storage.tsdb.retention.size=2GB
 
     volumes:
-      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./observability/prometheus/rules:/etc/prometheus/rules:ro
+      - ./observability/prometheus:/etc/prometheus:ro
       - prometheus-data:/prometheus
 
     ports:

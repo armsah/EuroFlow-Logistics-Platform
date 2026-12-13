@@ -39,3 +39,12 @@ scrape_configs:
     static_configs:
       - targets:
           - tempo:3200
+
+alerting:
+  alertmanagers:
+    - scheme: http
+      api_version: v2
+      timeout: 10s
+      static_configs:
+        - targets:
+            - alertmanager:9093

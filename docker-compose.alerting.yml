@@ -1,0 +1,76 @@
+services:
+  alertmanager:
+    image: euroflow/alertmanager:0.35.1-patched
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      - --cluster.listen-address=
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager-data:/alertmanager
+    networks:
+      - monitoring
+      - notification
+    mem_limit: 128m
+    cpus: 0.25
+    depends_on:
+      - alert-receiver
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  alert-receiver:
+    image: euroflow/alert-receiver:0.1.0
+    build:
+      context: ./observability/alert-receiver
+      dockerfile: Dockerfile
+    command:
+      - python
+      - -B
+      - /app/receiver.py
+    user: "65534:65534"
+    restart: unless-stopped
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    volumes:
+      - notification-data:/data
+    networks:
+      - notification
+    mem_limit: 64m
+    cpus: 0.25
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  monitoring:
+    external: true
+    name: euroflow-logistics-platform_euroflow-network
+  notification:
+    internal: true
+
+volumes:
+  alertmanager-data:
+  notification-data:
