@@ -61,32 +61,34 @@ export const options = {
   },
 
   thresholds: {
-    http_req_failed: [
+    'http_req_failed{phase:workload}': [
       stress ? 'rate<0.05' : 'rate<0.01',
     ],
 
-    http_req_duration: [
+    'http_req_duration{phase:workload}': [
       stress ? 'p(95)<2000' : 'p(95)<500',
       stress ? 'p(99)<5000' : 'p(99)<1000',
     ],
 
+    'http_req_duration{phase:preflight}': ['max<10000'],
+    'http_req_failed{phase:preflight}': ['rate==0'],
     checks: [
       stress ? 'rate>0.95' : 'rate>0.99',
     ],
 
-    'http_req_duration{service:orders}': [
+    'http_req_duration{service:orders,phase:workload}': [
       stress ? 'p(95)<2000' : 'p(95)<500',
     ],
 
-    'http_req_duration{service:inventory}': [
+    'http_req_duration{service:inventory,phase:workload}': [
       stress ? 'p(95)<2000' : 'p(95)<500',
     ],
 
-    'http_req_duration{service:shipments}': [
+    'http_req_duration{service:shipments,phase:workload}': [
       stress ? 'p(95)<2000' : 'p(95)<500',
     ],
 
-    http_reqs: ['count>0'],
+    'http_reqs{phase:workload}': ['count>0'],
   },
 
   summaryTrendStats: [

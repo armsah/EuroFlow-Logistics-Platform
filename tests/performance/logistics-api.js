@@ -37,7 +37,7 @@ const services = [
   },
 ];
 
-function requestParameters(service) {
+function requestParameters(service, phase = 'workload') {
   return {
     headers: {
       Authorization: `Bearer ${accessToken}`,
@@ -45,6 +45,7 @@ function requestParameters(service) {
     },
     tags: {
       service,
+      phase,
       name: `${service}_list`,
     },
     timeout: '10s',
@@ -58,6 +59,7 @@ export function setup() {
     responseType: 'text',
     tags: {
       service: 'gateway',
+      phase: 'preflight',
       name: 'gateway_health',
     },
   });
@@ -69,7 +71,7 @@ export function setup() {
   for (const service of services) {
     const response = http.get(
       `${baseUrl}${service.path}`,
-      requestParameters(service.name),
+      requestParameters(service.name, 'preflight'),
     );
 
     if (response.status !== 200) {
@@ -89,7 +91,7 @@ export default function () {
     const requests = services.map((service) => ({
       method: 'GET',
       url: `${baseUrl}${service.path}`,
-      params: requestParameters(service.name),
+      params: requestParameters(service.name, 'workload'),
     }));
 
     const responses = http.batch(requests);
@@ -153,12 +155,12 @@ export function handleSummary(data) {
     '========== EUROFLOW PERFORMANCE SUMMARY ==========',
     `Profile: ${profile}`,
     `Duration: ${(summary.durationMs / 1000).toFixed(2)} seconds`,
-    `HTTP requests: ${value('http_reqs', 'count')}`,
-    `Requests/second: ${value('http_reqs', 'rate').toFixed(2)}`,
-    `Failure rate: ${(value('http_req_failed', 'rate') * 100).toFixed(3)}%`,
-    `Average latency: ${value('http_req_duration', 'avg').toFixed(2)} ms`,
-    `P95 latency: ${value('http_req_duration', 'p(95)').toFixed(2)} ms`,
-    `P99 latency: ${value('http_req_duration', 'p(99)').toFixed(2)} ms`,
+    `HTTP requests: ${value('http_reqs{phase:workload}', 'count')}`,
+    `Requests/second: ${value('http_reqs{phase:workload}', 'rate').toFixed(2)}`,
+    `Failure rate: ${(value('http_req_failed{phase:workload}', 'rate') * 100).toFixed(3)}%`,
+    `Average latency: ${value('http_req_duration{phase:workload}', 'avg').toFixed(2)} ms`,
+    `P95 latency: ${value('http_req_duration{phase:workload}', 'p(95)').toFixed(2)} ms`,
+    `P99 latency: ${value('http_req_duration{phase:workload}', 'p(99)').toFixed(2)} ms`,
     `Orders P95: ${value('orders_latency', 'p(95)').toFixed(2)} ms`,
     `Inventory P95: ${value('inventory_latency', 'p(95)').toFixed(2)} ms`,
     `Shipments P95: ${value('shipments_latency', 'p(95)').toFixed(2)} ms`,
