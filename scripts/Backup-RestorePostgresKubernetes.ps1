@@ -6,6 +6,20 @@ param(
     )
 )
 
+$RecoveryPasswordBytes = New-Object byte[] 48
+$RecoveryPasswordGenerator = [Security.Cryptography.RandomNumberGenerator]::Create()
+
+try {
+    $RecoveryPasswordGenerator.GetBytes($RecoveryPasswordBytes)
+    $RecoveryPassword = [Convert]::ToBase64String($RecoveryPasswordBytes)
+}
+finally {
+    $RecoveryPasswordGenerator.Dispose()
+    [Array]::Clear($RecoveryPasswordBytes,0,$RecoveryPasswordBytes.Length)
+}
+
+
+
 $ErrorActionPreference = "Stop"
 
 if ($Context -ne "kind-euroflow-ha-fresh") {
@@ -78,7 +92,7 @@ try {
         --network none `
         --memory 768m `
         --cpus 1 `
-        -e "POSTGRES_PASSWORD=$RestorePassword" `
+        -e "POSTGRES_PASSWORD=$($RecoveryPassword)" `
         postgres:17-alpine | Out-Null
 
     Assert-Native "Isolated restoration container"

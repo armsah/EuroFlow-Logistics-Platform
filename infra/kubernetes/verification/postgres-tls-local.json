@@ -1,222 +1,240 @@
 {
-    "apiVersion":  "apps/v1",
-    "kind":  "Deployment",
-    "metadata":  {
-                     "name":  "postgres",
-                     "namespace":  "euroflow"
-                 },
-    "spec":  {
-                 "progressDeadlineSeconds":  600,
-                 "replicas":  1,
-                 "revisionHistoryLimit":  10,
-                 "selector":  {
-                                  "matchLabels":  {
-                                                      "app":  "postgres"
-                                                  }
-                              },
-                 "strategy":  {
-                                  "type":  "Recreate"
-                              },
-                 "template":  {
-                                  "metadata":  {
-                                                   "labels":  {
-                                                                  "app":  "postgres"
-                                                              }
-                                               },
-                                  "spec":  {
-                                               "automountServiceAccountToken":  false,
-                                               "containers":  [
-                                                                  {
-                                                                      "args":  [
-                                                                                   "-c",
-                                                                                   "password_encryption=scram-sha-256",
-                                                                                   "-c",
-                                                                                   "shared_buffers=64MB",
-                                                                                   "-c",
-                                                                                   "max_connections=60",
-                                                                                   "-c",
-                                                                                   "ssl=on",
-                                                                                   "-c",
-                                                                                   "ssl_min_protocol_version=TLSv1.2",
-                                                                                   "-c",
-                                                                                   "ssl_cert_file=/run/postgres-tls/server.crt",
-                                                                                   "-c",
-                                                                                   "ssl_key_file=/run/postgres-tls/server.key",
-                                                                                   "-c",
-                                                                                   "hba_file=/run/postgres-config/pg_hba.conf"
-                                                                               ],
-                                                                      "env":  [
-                                                                                  {
-                                                                                      "name":  "POSTGRES_USER",
-                                                                                      "value":  "euroflow_admin"
-                                                                                  },
-                                                                                  {
-                                                                                      "name":  "POSTGRES_DB",
-                                                                                      "value":  "postgres"
-                                                                                  },
-                                                                                  {
-                                                                                      "name":  "POSTGRES_PASSWORD",
-                                                                                      "valueFrom":  {
-                                                                                                        "secretKeyRef":  {
-                                                                                                                             "key":  "password",
-                                                                                                                             "name":  "euroflow-postgres-admin"
-                                                                                                                         }
-                                                                                                    }
-                                                                                  },
-                                                                                  {
-                                                                                      "name":  "POSTGRES_INITDB_ARGS",
-                                                                                      "value":  "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
-                                                                                  },
-                                                                                  {
-                                                                                      "name":  "PGDATA",
-                                                                                      "value":  "/var/lib/postgresql/data/pgdata"
-                                                                                  }
-                                                                              ],
-                                                                      "image":  "postgres:17-alpine",
-                                                                      "imagePullPolicy":  "IfNotPresent",
-                                                                      "livenessProbe":  {
-                                                                                            "exec":  {
-                                                                                                         "command":  [
-                                                                                                                         "pg_isready",
-                                                                                                                         "-U",
-                                                                                                                         "euroflow_admin",
-                                                                                                                         "-d",
-                                                                                                                         "postgres"
-                                                                                                                     ]
-                                                                                                     },
-                                                                                            "failureThreshold":  3,
-                                                                                            "initialDelaySeconds":  30,
-                                                                                            "periodSeconds":  10,
-                                                                                            "successThreshold":  1,
-                                                                                            "timeoutSeconds":  1
-                                                                                        },
-                                                                      "name":  "postgres",
-                                                                      "ports":  [
-                                                                                    {
-                                                                                        "containerPort":  5432,
-                                                                                        "name":  "postgres",
-                                                                                        "protocol":  "TCP"
-                                                                                    }
-                                                                                ],
-                                                                      "readinessProbe":  {
-                                                                                             "exec":  {
-                                                                                                          "command":  [
-                                                                                                                          "pg_isready",
-                                                                                                                          "-U",
-                                                                                                                          "euroflow_admin",
-                                                                                                                          "-d",
-                                                                                                                          "postgres"
-                                                                                                                      ]
-                                                                                                      },
-                                                                                             "failureThreshold":  3,
-                                                                                             "initialDelaySeconds":  5,
-                                                                                             "periodSeconds":  5,
-                                                                                             "successThreshold":  1,
-                                                                                             "timeoutSeconds":  1
-                                                                                         },
-                                                                      "resources":  {
-                                                                                        "limits":  {
-                                                                                                       "cpu":  "500m",
-                                                                                                       "memory":  "512Mi"
-                                                                                                   },
-                                                                                        "requests":  {
-                                                                                                         "cpu":  "100m",
-                                                                                                         "memory":  "128Mi"
-                                                                                                     }
-                                                                                    },
-                                                                      "securityContext":  {
-                                                                                              "allowPrivilegeEscalation":  false
-                                                                                          },
-                                                                      "terminationMessagePath":  "/dev/termination-log",
-                                                                      "terminationMessagePolicy":  "File",
-                                                                      "volumeMounts":  [
-                                                                                           {
-                                                                                               "mountPath":  "/var/lib/postgresql/data",
-                                                                                               "name":  "data"
-                                                                                           },
-                                                                                           {
-                                                                                               "mountPath":  "/run/postgres-tls",
-                                                                                               "name":  "postgres-tls-runtime",
-                                                                                               "readOnly":  true
-                                                                                           },
-                                                                                           {
-                                                                                               "mountPath":  "/run/postgres-config",
-                                                                                               "name":  "postgres-tls-config",
-                                                                                               "readOnly":  true
-                                                                                           }
-                                                                                       ]
-                                                                  }
-                                                              ],
-                                               "dnsPolicy":  "ClusterFirst",
-                                               "initContainers":  [
-                                                                      {
-                                                                          "command":  [
-                                                                                          "sh",
-                                                                                          "-ec",
-                                                                                          "cp /source/server.crt /source/server.key /source/ca.crt /tls/; chown postgres:postgres /tls/*; chmod 600 /tls/server.key; chmod 644 /tls/server.crt /tls/ca.crt"
-                                                                                      ],
-                                                                          "image":  "postgres:17-alpine",
-                                                                          "imagePullPolicy":  "IfNotPresent",
-                                                                          "name":  "prepare-postgres-tls",
-                                                                          "resources":  {
-
-                                                                                        },
-                                                                          "securityContext":  {
-                                                                                                  "allowPrivilegeEscalation":  false,
-                                                                                                  "runAsUser":  0
-                                                                                              },
-                                                                          "terminationMessagePath":  "/dev/termination-log",
-                                                                          "terminationMessagePolicy":  "File",
-                                                                          "volumeMounts":  [
-                                                                                               {
-                                                                                                   "mountPath":  "/source",
-                                                                                                   "name":  "postgres-tls-source",
-                                                                                                   "readOnly":  true
-                                                                                               },
-                                                                                               {
-                                                                                                   "mountPath":  "/tls",
-                                                                                                   "name":  "postgres-tls-runtime"
-                                                                                               }
-                                                                                           ]
-                                                                      }
-                                                                  ],
-                                               "restartPolicy":  "Always",
-                                               "schedulerName":  "default-scheduler",
-                                               "securityContext":  {
-                                                                       "seccompProfile":  {
-                                                                                              "type":  "RuntimeDefault"
-                                                                                          }
-                                                                   },
-                                               "terminationGracePeriodSeconds":  30,
-                                               "volumes":  [
-                                                               {
-                                                                   "name":  "data",
-                                                                   "persistentVolumeClaim":  {
-                                                                                                 "claimName":  "postgres-verification-data"
-                                                                                             }
-                                                               },
-                                                               {
-                                                                   "name":  "postgres-tls-source",
-                                                                   "secret":  {
-                                                                                  "defaultMode":  256,
-                                                                                  "secretName":  "euroflow-postgres-server-tls"
-                                                                              }
-                                                               },
-                                                               {
-                                                                   "emptyDir":  {
-
-                                                                                },
-                                                                   "name":  "postgres-tls-runtime"
-                                                               },
-                                                               {
-                                                                   "configMap":  {
-                                                                                     "defaultMode":  420,
-                                                                                     "name":  "euroflow-postgres-tls-config"
-                                                                                 },
-                                                                   "name":  "postgres-tls-config"
-                                                               }
-                                                           ]
-                                           }
-                              }
-             }
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "name": "postgres",
+    "namespace": "euroflow"
+  },
+  "spec": {
+    "progressDeadlineSeconds": 600,
+    "replicas": 1,
+    "revisionHistoryLimit": 10,
+    "selector": {
+      "matchLabels": {
+        "app": "postgres"
+      }
+    },
+    "strategy": {
+      "type": "Recreate"
+    },
+    "template": {
+      "metadata": {
+        "labels": {
+          "app": "postgres"
+        }
+      },
+      "spec": {
+        "automountServiceAccountToken": false,
+        "containers": [
+          {
+            "args": [
+              "-c",
+              "password_encryption=scram-sha-256",
+              "-c",
+              "shared_buffers=64MB",
+              "-c",
+              "max_connections=60",
+              "-c",
+              "ssl=on",
+              "-c",
+              "ssl_min_protocol_version=TLSv1.2",
+              "-c",
+              "ssl_cert_file=/run/postgres-tls/server.crt",
+              "-c",
+              "ssl_key_file=/run/postgres-tls/server.key",
+              "-c",
+              "hba_file=/run/postgres-config/pg_hba.conf"
+            ],
+            "env": [
+              {
+                "name": "POSTGRES_USER",
+                "value": "euroflow_admin"
+              },
+              {
+                "name": "POSTGRES_DB",
+                "value": "postgres"
+              },
+              {
+                "name": "POSTGRES_PASSWORD",
+                "valueFrom": {
+                  "secretKeyRef": {
+                    "key": "password",
+                    "name": "euroflow-postgres-admin"
+                  }
+                }
+              },
+              {
+                "name": "POSTGRES_INITDB_ARGS",
+                "value": "--auth-host=scram-sha-256 --auth-local=scram-sha-256"
+              },
+              {
+                "name": "PGDATA",
+                "value": "/var/lib/postgresql/data/pgdata"
+              }
+            ],
+            "image": "postgres:17-alpine",
+            "imagePullPolicy": "IfNotPresent",
+            "livenessProbe": {
+              "exec": {
+                "command": [
+                  "pg_isready",
+                  "-U",
+                  "euroflow_admin",
+                  "-d",
+                  "postgres"
+                ]
+              },
+              "failureThreshold": 3,
+              "initialDelaySeconds": 30,
+              "periodSeconds": 10,
+              "successThreshold": 1,
+              "timeoutSeconds": 1
+            },
+            "name": "postgres",
+            "ports": [
+              {
+                "containerPort": 5432,
+                "name": "postgres",
+                "protocol": "TCP"
+              }
+            ],
+            "readinessProbe": {
+              "exec": {
+                "command": [
+                  "pg_isready",
+                  "-U",
+                  "euroflow_admin",
+                  "-d",
+                  "postgres"
+                ]
+              },
+              "failureThreshold": 3,
+              "initialDelaySeconds": 5,
+              "periodSeconds": 5,
+              "successThreshold": 1,
+              "timeoutSeconds": 1
+            },
+            "resources": {
+              "limits": {
+                "cpu": "500m",
+                "memory": "512Mi"
+              },
+              "requests": {
+                "cpu": "100m",
+                "memory": "128Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "readOnlyRootFilesystem": true
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File",
+            "volumeMounts": [
+              {
+                "mountPath": "/var/lib/postgresql/data",
+                "name": "data"
+              },
+              {
+                "mountPath": "/run/postgres-tls",
+                "name": "postgres-tls-runtime",
+                "readOnly": true
+              },
+              {
+                "mountPath": "/run/postgres-config",
+                "name": "postgres-tls-config",
+                "readOnly": true
+              },
+              {
+                "name": "postgres-tmp",
+                "mountPath": "/tmp"
+              },
+              {
+                "name": "postgres-run",
+                "mountPath": "/var/run/postgresql"
+              }
+            ]
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "initContainers": [
+          {
+            "command": [
+              "sh",
+              "-ec",
+              "cp /source/server.crt /source/server.key /source/ca.crt /tls/; chown postgres:postgres /tls/*; chmod 600 /tls/server.key; chmod 644 /tls/server.crt /tls/ca.crt"
+            ],
+            "image": "postgres:17-alpine",
+            "imagePullPolicy": "IfNotPresent",
+            "name": "prepare-postgres-tls",
+            "resources": {},
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "runAsUser": 0,
+              "readOnlyRootFilesystem": true
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File",
+            "volumeMounts": [
+              {
+                "mountPath": "/source",
+                "name": "postgres-tls-source",
+                "readOnly": true
+              },
+              {
+                "mountPath": "/tls",
+                "name": "postgres-tls-runtime"
+              }
+            ]
+          }
+        ],
+        "restartPolicy": "Always",
+        "schedulerName": "default-scheduler",
+        "securityContext": {
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "terminationGracePeriodSeconds": 30,
+        "volumes": [
+          {
+            "name": "data",
+            "persistentVolumeClaim": {
+              "claimName": "postgres-verification-data"
+            }
+          },
+          {
+            "name": "postgres-tls-source",
+            "secret": {
+              "defaultMode": 256,
+              "secretName": "euroflow-postgres-server-tls"
+            }
+          },
+          {
+            "emptyDir": {},
+            "name": "postgres-tls-runtime"
+          },
+          {
+            "configMap": {
+              "defaultMode": 420,
+              "name": "euroflow-postgres-tls-config"
+            },
+            "name": "postgres-tls-config"
+          },
+          {
+            "name": "postgres-tmp",
+            "emptyDir": {
+              "sizeLimit": "128Mi"
+            }
+          },
+          {
+            "name": "postgres-run",
+            "emptyDir": {
+              "sizeLimit": "64Mi"
+            }
+          }
+        ]
+      }
+    }
+  }
 }

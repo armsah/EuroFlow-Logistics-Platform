@@ -1,0 +1,7 @@
+
+# Reviewed 2026-12-13: retired disposable restoration credential.
+# Isolated container, network none, automatic cleanup.
+# No matching credential in 52 inspected Docker containers.
+# Current implementation generates a random password per restoration.
+# See docs/FINAL-SECURITY-REMEDIATION.md.
+c2f6472bfcf923da1a5b631437b7ea3925203656:scripts/Backup-RestorePostgresKubernetes.ps1:euroflow-embedded-database-password:81

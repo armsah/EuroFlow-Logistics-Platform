@@ -110,3 +110,6 @@ blob-report/
 
 # Resilience testing artifacts
 /resilience-reports/
+
+# Generated OWASP dependency database
+/.dependency-check-data/
