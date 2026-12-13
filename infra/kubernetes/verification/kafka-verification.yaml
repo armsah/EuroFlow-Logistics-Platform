@@ -1,6 +1,8 @@
 apiVersion: v1
 kind: Pod
 metadata:
+  labels:
+    euroflow.io/kafka-client: authorized
   name: kafka-verification
   namespace: euroflow
 spec:

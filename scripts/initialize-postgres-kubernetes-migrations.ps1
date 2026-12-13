@@ -110,6 +110,11 @@ foreach ($Service in @("order","inventory","shipment")) {
             backoffLimit = 0
             activeDeadlineSeconds = 600
             template = @{
+                metadata = @{
+                    labels = @{
+                        "euroflow.io/postgres-client" = "authorized"
+                    }
+                }
                 spec = @{
                     restartPolicy = "Never"
                     automountServiceAccountToken = $false
