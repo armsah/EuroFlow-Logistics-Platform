@@ -1,6 +1,7 @@
 x-postgres-runtime: &postgres-runtime
   POSTGRES_USER: ""
   POSTGRES_PASSWORD: ""
+  SPRING_PROFILES_ACTIVE: "postgres,observability"
   SPRING_FLYWAY_ENABLED: "false"
   SPRING_JPA_HIBERNATE_DDL_AUTO: validate
   SPRING_CONFIG_IMPORT: "file:/run/kafka-client/application.properties,configtree:/run/postgres-client/"
