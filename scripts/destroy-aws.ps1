@@ -1,6 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
+    [string]$BackendConfigFile,
+
+    [Parameter(Mandatory)]
     [string]$VariablesFile,
 
     [switch]$Destroy,
@@ -22,10 +25,28 @@ function Assert-NativeSuccess {
 $root = Split-Path $PSScriptRoot -Parent
 $terraform = Join-Path $root "infra/terraform/aws"
 $variables = (Resolve-Path $VariablesFile).Path
+$backendConfig = (Resolve-Path $BackendConfigFile).Path
+
+$backendText = Get-Content $backendConfig -Raw
+
+if ($backendText -notmatch '(?m)^\s*encrypt\s*=\s*true\s*$') {
+    throw "Terraform state encryption must be enabled."
+}
+
+if ($backendText -notmatch '(?m)^\s*use_lockfile\s*=\s*true\s*$') {
+    throw "Terraform state locking must be enabled."
+}
 $plan = Join-Path $terraform "destruction.tfplan"
 
 aws sts get-caller-identity --output json
 Assert-NativeSuccess "AWS authentication"
+
+terraform "-chdir=$terraform" init `
+    "-backend-config=$backendConfig" `
+    -input=false `
+    -lockfile=readonly
+
+Assert-NativeSuccess "Protected Terraform backend initialization"
 
 terraform "-chdir=$terraform" state list
 Assert-NativeSuccess "Terraform state inspection"
@@ -41,7 +62,7 @@ if ($DisposableDatabase) {
         throw "Database deletion cancelled."
     }
 
-    terraform "-chdir=$terraform" apply `
+    terraform "-chdir=$terraform" apply -lock-timeout=300s `
         "-var-file=$variables" `
         "-var=postgres_deletion_protection=false" `
         "-var=postgres_skip_final_snapshot=true" `
@@ -53,6 +74,7 @@ if ($DisposableDatabase) {
 $arguments = @(
     "-chdir=$terraform",
     "plan",
+    "-lock-timeout=300s",
     "-destroy",
     "-var-file=$variables",
     "-out=$plan",
@@ -78,7 +100,7 @@ if ($confirmation -cne "DESTROY-AWS") {
     throw "Destruction cancelled."
 }
 
-terraform "-chdir=$terraform" apply -input=false $plan
+terraform "-chdir=$terraform" apply -lock-timeout=300s -input=false $plan
 Assert-NativeSuccess "AWS infrastructure destruction"
 
 $remaining = @(terraform "-chdir=$terraform" state list)

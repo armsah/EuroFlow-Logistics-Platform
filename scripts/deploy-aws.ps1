@@ -1,6 +1,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
+    [string]$BackendConfigFile,
+
+    [Parameter(Mandatory)]
     [string]$VariablesFile,
 
     [switch]$Apply
@@ -20,6 +23,17 @@ function Assert-NativeSuccess {
 $root = Split-Path $PSScriptRoot -Parent
 $terraform = Join-Path $root "infra/terraform/aws"
 $variables = (Resolve-Path $VariablesFile).Path
+$backendConfig = (Resolve-Path $BackendConfigFile).Path
+
+$backendText = Get-Content $backendConfig -Raw
+
+if ($backendText -notmatch '(?m)^\s*encrypt\s*=\s*true\s*$') {
+    throw "Terraform state encryption must be enabled."
+}
+
+if ($backendText -notmatch '(?m)^\s*use_lockfile\s*=\s*true\s*$') {
+    throw "Terraform state locking must be enabled."
+}
 $plan = Join-Path $terraform "deployment.tfplan"
 
 foreach ($command in @("aws", "terraform")) {
@@ -29,13 +43,18 @@ foreach ($command in @("aws", "terraform")) {
 aws sts get-caller-identity --output json
 Assert-NativeSuccess "AWS authentication"
 
-terraform "-chdir=$terraform" init -input=false -lockfile=readonly
+terraform "-chdir=$terraform" init `
+    "-backend-config=$backendConfig" `
+    -input=false `
+    -lockfile=readonly
+
+Assert-NativeSuccess "Protected Terraform backend initialization"
 Assert-NativeSuccess "Terraform initialization"
 
 terraform "-chdir=$terraform" validate
 Assert-NativeSuccess "Terraform validation"
 
-terraform "-chdir=$terraform" plan `
+terraform "-chdir=$terraform" plan -lock-timeout=300s `
     "-var-file=$variables" `
     "-out=$plan" `
     -input=false
@@ -53,7 +72,7 @@ if ($confirmation -cne "DEPLOY-AWS") {
     throw "Deployment cancelled."
 }
 
-terraform "-chdir=$terraform" apply -input=false $plan
+terraform "-chdir=$terraform" apply -lock-timeout=300s -input=false $plan
 Assert-NativeSuccess "AWS infrastructure deployment"
 
 terraform "-chdir=$terraform" output
