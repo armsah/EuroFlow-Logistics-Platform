@@ -7,6 +7,8 @@ param(
         Join-Path $env:LOCALAPPDATA `
             "EuroFlow\kubernetes-kafka-ha-fresh-secrets"
     )
+,
+    [scriptblock]$CoordinatedRecoveryAction
 )
 
 $ErrorActionPreference = "Stop"
@@ -410,6 +412,14 @@ try {
 
     Write-Host "OPERATIONAL KAFKA RECOVERY PASSED" `
         -ForegroundColor Green
+
+    if ($null -ne $CoordinatedRecoveryAction) {
+        Write-Host "STARTING COORDINATED RECOVERY"
+
+        & $CoordinatedRecoveryAction $Network $CredentialRoot
+
+        Write-Host "COORDINATED RECOVERY CALLBACK COMPLETED"
+    }
 }
 finally {
     foreach ($Container in $Containers) {
