@@ -73,15 +73,11 @@ The temporary Azure environment was removed after successful verification to avo
 
 ## 5. Current limitations and next milestones
 
-EuroFlow has reached its initial release candidate, `v1.0.0-rc.1`.
+EuroFlow has reached its initial release candidate, v1.0.0-rc.1.
 
-Although the core business workflows have been implemented and verified, several areas require further work before production adoption:
+The principal remaining milestone is live AWS deployment and verification, including production-scale resilience, recovery objectives and cloud-specific operational controls.
 
-- Live AWS deployment and verification.
-- Complete remote CI/CD pipeline verification.
-- Completion of dependency vulnerability scanning following the NVD authentication issue.
-- Highly available messaging infrastructure.
-- Disaster recovery, backup restoration and extended reliability testing.
+Further production validation includes automated application credential rotation and comprehensive post-recovery business workflow verification.
 
 These limitations are documented in the [Production Readiness Assessment](../docs/PRODUCTION-READINESS.md) and [Release Verification](../docs/RELEASE-VERIFICATION.md).
 
