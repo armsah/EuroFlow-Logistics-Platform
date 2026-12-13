@@ -1,0 +1,15 @@
+# Activate the dedicated metrics security configuration.
+# Preserve the secured PostgreSQL and Kafka runtime profiles.
+
+services:
+  order-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: "postgres,observability"
+
+  inventory-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: "postgres,observability"
+
+  shipment-service:
+    environment:
+      SPRING_PROFILES_ACTIVE: "postgres,observability"
