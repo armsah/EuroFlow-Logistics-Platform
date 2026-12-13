@@ -1,0 +1,40 @@
+azure_workload_identity_verification:
+  stage: .pre
+  image:
+    name: mcr.microsoft.com/azure-cli:2.81.0
+    entrypoint: [""]
+  id_tokens:
+    AZURE_FEDERATED_TOKEN:
+      aud: api://AzureADTokenExchange
+  variables:
+    AZURE_CLIENT_ID: "a4f1caaa-bd08-41f6-b068-de3164eef174"
+    AZURE_TENANT_ID: "e385c965-cf0a-43fb-938b-9994dbfda8c8"
+    AZURE_SUBSCRIPTION_ID: "1e634a38-ab28-4532-b381-ad090b5380f1"
+    EUROFLOW_KEY_VAULT: "euroflow-kv-ca1d2b3d9162"
+    AZURE_CONFIG_DIR: "/tmp/euroflow-azure"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main" && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - |
+      set -eu
+      trap 'rm -rf "$AZURE_CONFIG_DIR"' EXIT
+
+      az login \
+        --service-principal \
+        --username "$AZURE_CLIENT_ID" \
+        --tenant "$AZURE_TENANT_ID" \
+        --federated-token "$AZURE_FEDERATED_TOKEN" \
+        --allow-no-subscriptions \
+        --output none
+
+      az account set \
+        --subscription "$AZURE_SUBSCRIPTION_ID"
+
+      az keyvault secret show \
+        --vault-name "$EUROFLOW_KEY_VAULT" \
+        --name rotation-verification \
+        --query attributes.enabled \
+        --output tsv | grep -ix true
+
+      echo "PASS: Unattended GitLab workload identity"
+      echo "PASS: Federated Key Vault authentication"

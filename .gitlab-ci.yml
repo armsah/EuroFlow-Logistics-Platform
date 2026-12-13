@@ -30,6 +30,7 @@ variables:
   GIT_DEPTH: "20"
 
 include:
+  - local: '.gitlab/ci/workload-identity.yml'
   - local: '/.gitlab/ci/backend.yml'
   - local: '/.gitlab/ci/frontend.yml'
   - local: '/.gitlab/ci/infrastructure.yml'
